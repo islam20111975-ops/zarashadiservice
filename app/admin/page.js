@@ -408,7 +408,7 @@ export default function Admin(){
         const liveProfile={id:profileId,name:x.name||"",age:Number(x.age)||"",height:x.height||"",city:x.city||"",state:x.state||"",language:x.language||"",religion:x.religion||"Muslim",community:x.community||"",education:x.education||"",occupation:x.occupation||"",maritalStatus:x.maritalStatus||"",about:x.about||"",gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],image:x.photo||"",status:"active",verified:true,ownerUid:x.uid||"",ownerEmail:x.email||"",registrationFee:299,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt:new Date(now+90*24*60*60*1000)};
         await setDoc(doc(db,"profiles",profileId),liveProfile);
         await updateDoc(subRef,{status:"approved",visibility:"public",profileId,approvedAt:serverTimestamp(),expiresAt:new Date(now+90*24*60*60*1000),approvedBy:user.email,publicProfile:true});
-        const ownerNotice=await notifyCustomer(x.uid,"आपका रिश्ता अप्रूव हो गया","Aapka profile "+profileId+" public website par approve ho gaya hai.","profile_approved");
+        const approvalMessage="Assalamu Alaikum "+(x.name||"User")+" ji,\nAapka Zara Nikah Service profile approve ho gaya hai.\nAapka profile public website par approve ho gaya hai.\nShukriya, Zara Nikah Service.";\n        const ownerNotice=await notifyCustomer(x.uid,"Zara Nikah Service – Profile Approved",approvalMessage,"profile_approved");
         const audienceNotice=await notifyNewProfile(profileId,x.uid);
         const ownerPush=ownerNotice.push||{};
         const audiencePush=audienceNotice.push||{};
