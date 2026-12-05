@@ -115,7 +115,7 @@ export default function Admin(){
     };
     watch("homePosts",setPosts,true);watch("faqItems",setFaqs,true);unsubs.push(onSnapshot(doc(db,"settings","homeTicker"),snap=>setTickerText(snap.exists()?(snap.data().text||""):""),e=>setError("Ticker load error: "+e.message)));watch("profiles",rows=>{
       // Migrate legacy biodata/contact out of public profile cards before stripping it.
-      const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","maritalStatus","about","address","income","dob","birthPlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
+      const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","company","maritalStatus","about","address","income","dob","birthPlace","district","nativePlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
       rows.forEach(p=>{
         if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
         const biodata={profileId:p.id};
