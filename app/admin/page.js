@@ -421,7 +421,7 @@ export default function Admin(){
     if(!window.confirm("Is profile ko Reject karna hai? User dobara form bhar sakega."))return;
     try{
       await updateDoc(doc(db,"profileSubmissions",x.id),{status:"rejected",reviewedAt:serverTimestamp(),reviewedBy:user.email,activityHistory:arrayUnion({action:"rejected",by:user.email||"Admin",at:new Date()})});
-      setError("Profile reject ho gayi. User naya form bhar sakta hai; purana UTR dobara use nahi hoga.");
+      const notice=await notifyCustomer(x.uid,"Zara Nikah Service – Profile Update","Aapki profile request reject kar di gayi hai. Aap dobara profile form bhar sakte hain. Naye payment ke liye naya UTR use karein; purana UTR dobara accept nahi hoga.","profile_rejected");\n      setError("Profile reject ho gayi. User ko dobara form bharne ka in-app message "+(notice.saved?"bhej diya":"save nahi ho saka")+". Purana UTR reuse nahi hoga.");
     }catch(e){setError("Reject nahi hua: "+e.message)}
   }
 
@@ -448,7 +448,7 @@ export default function Admin(){
     try{
       if(x.profileId){try{await updateDoc(doc(db,"profiles",x.profileId),{status:"deleted",deletedAt:serverTimestamp(),deletedBy:user.email||"Admin"});}catch(e){}}
       await updateDoc(doc(db,"profileSubmissions",x.id),{status:"deleted",deletedAt:serverTimestamp(),deletedBy:user.email||"Admin",publicProfile:false,activityHistory:arrayUnion({action:"deleted",by:user.email||"Admin",at:new Date()})});
-      setError("Profile delete/archive ho gayi. User naya form bhar sakta hai; purana UTR reuse nahi hoga.");
+      const notice=await notifyCustomer(x.uid,"Zara Nikah Service – Profile Removed","Aapki purani profile request Admin ne remove kar di hai. Aap dobara profile form bhar sakte hain. Naye payment ke liye naya UTR use karein; purana UTR dobara accept nahi hoga.","profile_deleted");\n      setError("Profile delete/archive ho gayi. User ko dobara form bharne ka in-app message "+(notice.saved?"bhej diya":"save nahi ho saka")+". Purana UTR reuse nahi hoga.");
     }catch(e){setError("Delete nahi hua: "+e.message)}
   }
 
