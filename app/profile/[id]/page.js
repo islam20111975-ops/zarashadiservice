@@ -33,7 +33,12 @@ export default function Profile(){
   const loadProfile=async()=>{
    try{
     setLoadError("");
-    const s=await getDoc(doc(db,"publicProfiles",id));
+    let s=await getDoc(doc(db,"publicProfiles",id));
+    // Backward-compatible fallback: admins can still open legacy profiles
+    // while the publicProfiles mirror is being rebuilt.
+    if(!s.exists() && user && ["ngogrant454@gmail.com","islam20111975@gmail.com"].includes(user.email?.toLowerCase())){
+     s=await getDoc(doc(db,"profiles",id));
+    }
     if(!s.exists()||s.data().status==="deleted"){if(alive){setLoading(false);setP(null)}return}
     if(!alive)return;
     setP({id:s.id,...s.data()});
