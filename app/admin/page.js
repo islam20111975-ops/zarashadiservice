@@ -110,6 +110,22 @@ export default function Admin(){
           }).catch(e=>console.warn("Could not clean private profile fields:",p.id,e));
         }
       });
+watch("profiles",rows=>{
+      // Migrate legacy biodata/contact out of public profile cards before stripping it.
+      const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","maritalStatus","about","address","income","dob","birthPlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
+      rows.forEach(p=>{
+        if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
+        const biodata={profileId:p.id};
+        privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)biodata[key]=p[key];});
+        if(Object.prototype.hasOwnProperty.call(biodata,"community")){biodata.caste=biodata.community;delete biodata.community;}
+        if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
+        const batch=writeBatch(db);
+        batch.set(doc(db,"profileBiodataPrivate",p.id),{...biodata,migratedAt:serverTimestamp()},{merge:true});
+        if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\\D/g,""),migratedAt:serverTimestamp()},{merge:true});
+        const remove={};privateKeys.forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key))remove[key]=deleteField();});
+        batch.update(doc(db,"profiles",p.id),remove);
+        batch.commit().catch(e=>console.warn("Could not migrate legacy private profile data:",p.id,e));
+      });
       setProfiles(rows);
       syncSliderImages(rows);
       const profileIds=rows.filter(p=>p.status!=="deleted"&&((Array.isArray(p.photos)&&p.photos[0])||p.photo)).sort((x,y)=>x.id.localeCompare(y.id)).map(p=>p.id);
@@ -417,9 +433,28 @@ export default function Admin(){
       }else{
         const nextNum=profiles.reduce((m,p)=>Math.max(m,Number(String(p.id).replace(/\D/g,""))||0),0)+1;
         const profileId=String(nextNum).padStart(3,"0");
-        const liveProfile={id:profileId,name:x.name||"",age:Number(x.age)||"",height:x.height||"",city:x.city||"",state:x.state||"",language:x.language||"",religion:x.religion||"Muslim",community:x.community||"",education:x.education||"",occupation:x.occupation||"",maritalStatus:x.maritalStatus||"",about:x.about||"",gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],image:x.photo||"",status:"active",verified:true,registrationFee:299,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt:new Date(now+90*24*60*60*1000)};
-        await setDoc(doc(db,"profiles",profileId),liveProfile);
-        await updateDoc(subRef,{status:"approved",paymentStatus:"received",visibility:"public",profileId,approvedAt:serverTimestamp(),expiresAt:new Date(now+90*24*60*60*1000),approvedBy:user.email,publicProfile:true,activityHistory:arrayUnion({action:"approved",by:user.email||"Admin",at:new Date()})});
+        const profileRef=doc(db,"profiles",profileId);
+        const biodataRef=doc(db,"profileBiodataPrivate",profileId);
+        const contactRef=doc(db,"profileContact",profileId);
+        const expiresAt=new Date(now+90*24*60*60*1000);
+        const privateBiodata={
+          profileId,gender:x.gender||"female",name:x.name||"",age:Number(x.age)||"",
+          height:x.height||"",city:x.city||"",state:x.state||"",language:x.language||"",
+          religion:x.religion||"Muslim",caste:x.community||"",education:x.education||"",
+          occupation:x.occupation||"",maritalStatus:x.maritalStatus||"",description:x.about||"",
+          updatedAt:serverTimestamp()
+        };
+        // Public cards contain only profile ID, gender and photo.
+        // Private biodata/contact are written in protected collections.
+        await runTransaction(db,async t=>{
+          const [submissionSnap,profileSnap]=await Promise.all([t.get(subRef),t.get(profileRef)]);
+          if(!submissionSnap.exists()||submissionSnap.data().status!=="pending")throw new Error("Request already process ho chuki hai.");
+          if(profileSnap.exists())throw new Error("Profile ID "+profileId+" pehle se maujood hai. List refresh karke dobara Approve karein.");
+          t.set(profileRef,{profileId,gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
+          t.set(biodataRef,privateBiodata,{merge:true});
+          t.set(contactRef,{profileId,phone:String(x.phone||"").replace(/\\D/g,""),updatedAt:serverTimestamp()},{merge:true});
+          t.update(subRef,{status:"approved",paymentStatus:"received",visibility:"public",profileId,approvedAt:serverTimestamp(),expiresAt,approvedBy:user.email,publicProfile:true,activityHistory:arrayUnion({action:"approved",by:user.email||"Admin",at:new Date()})});
+        });
         const approvalMessage="Assalamu Alaikum "+(x.name||"User")+" ji,\nAapka Zara Nikah Service profile approve ho gaya hai.\nAapka profile public website par approve ho gaya hai.\nShukriya, Zara Nikah Service.";
         const ownerNotice=await notifyCustomer(x.uid,"Zara Nikah Service – Profile Approved",approvalMessage,"profile_approved");
         const audienceNotice=await notifyNewProfile(profileId,x.uid);
@@ -451,8 +486,17 @@ export default function Admin(){
     const changes={};
     for(const [key,label] of fields){const value=window.prompt(label+" (Cancel = edit band):",String(x[key]??""));if(value===null)return;changes[key]=key==="age"?(Number(value)||""):value;}
     try{
-      await updateDoc(doc(db,"profileSubmissions",x.id),{...changes,editedAt:serverTimestamp(),editedBy:user.email||"Admin",activityHistory:arrayUnion({action:"edited",by:user.email||"Admin",at:new Date()})});
-      if(x.status==="approved"&&x.profileId)await updateDoc(doc(db,"profiles",x.profileId),changes);
+      const batch=writeBatch(db);
+      batch.update(doc(db,"profileSubmissions",x.id),{...changes,editedAt:serverTimestamp(),editedBy:user.email||"Admin",activityHistory:arrayUnion({action:"edited",by:user.email||"Admin",at:new Date()})});
+      if(x.status==="approved"&&x.profileId){
+        const {phone:privatePhone,...privateChanges}=changes;
+        const privateBiodata={...privateChanges};
+        if(Object.prototype.hasOwnProperty.call(privateBiodata,"community")){privateBiodata.caste=privateBiodata.community;delete privateBiodata.community;}
+        if(Object.prototype.hasOwnProperty.call(privateBiodata,"about")){privateBiodata.description=privateBiodata.about;delete privateBiodata.about;}
+        batch.set(doc(db,"profileBiodataPrivate",x.profileId),{...privateBiodata,updatedAt:serverTimestamp()},{merge:true});
+        batch.set(doc(db,"profileContact",x.profileId),{profileId:x.profileId,phone:String(privatePhone||"").replace(/\\D/g,""),updatedAt:serverTimestamp()},{merge:true});
+      }
+      await batch.commit();
       setError("Profile details update ho gayi.");
     }catch(e){setError("Profile edit nahi hui: "+e.message)}
   }
