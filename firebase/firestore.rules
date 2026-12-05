@@ -138,6 +138,12 @@ service cloud.firestore {
 
     // Public cards use this collection only for profile ID, gender, photos and status.
     // Never store private biodata or phone numbers in /profiles.
+    // Safe public card records only; private biodata and phone numbers live elsewhere.
+    match /publicProfiles/{profileId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
     match /profiles/{profileId} {
       // Admin can inspect and clean legacy records. Public users can read only
       // records that do not contain private owner identifiers.
