@@ -10,6 +10,29 @@ service cloud.firestore {
     function isApprovedUser() { return signedIn(); }
     function validUtr(v) { return v is string && v.matches("^[A-Za-z0-9]{6,40}$"); }
     function validProfileUtr(v) { return v is string && v.matches("^[0-9]{12}$"); }
+    function matchesProfileSubmission() {
+      let submission = getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data;
+      return submission.uid == request.auth.uid
+        && submission.utr == request.resource.data.utr
+        && submission.status == "pending";
+    }
+    function matchesRechargeRequest(utrId) {
+      let req = getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data;
+      return req.uid == request.auth.uid
+        && req.utr == request.resource.data.utr
+        && req.utrClaimId == utrId
+        && req.status == "pending";
+    }
+    function matchesAccessRequest(utrId) {
+      let req = getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data;
+      return req.uid == request.auth.uid
+        && req.profileId == request.resource.data.profileId
+        && req.type == request.resource.data.type
+        && req.amount == request.resource.data.amount
+        && req.utr == request.resource.data.utr
+        && req.utrClaimId == utrId
+        && req.status == "pending";
+    }
 
     // Legacy profiles may not have a status field. Treat a missing status as active,
     // while still blocking profiles explicitly marked as deleted.
@@ -185,9 +208,7 @@ service cloud.firestore {
         && request.resource.data.utr == utrId
         && validProfileUtr(request.resource.data.utr)
         && request.resource.data.createdAt is timestamp
-        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.utr == request.resource.data.utr
-        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.status == "pending");
+        && matchesProfileSubmission());
       allow update, delete: if isAdmin();
     }
 
@@ -218,20 +239,8 @@ service cloud.firestore {
           )
         )
         && (
-          (request.resource.data.kind == "recharge"
-            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.uid == request.auth.uid
-            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.utr == request.resource.data.utr
-            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.utrClaimId == utrId
-            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.status == "pending")
-          ||
-          (request.resource.data.kind == "access"
-            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.uid == request.auth.uid
-            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.profileId == request.resource.data.profileId
-            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.type == request.resource.data.type
-            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.amount == request.resource.data.amount
-            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.utr == request.resource.data.utr
-            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.utrClaimId == utrId
-            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.status == "pending")
+          (request.resource.data.kind == "recharge" && matchesRechargeRequest(utrId))
+          || (request.resource.data.kind == "access" && matchesAccessRequest(utrId))
         );
       // UTR claims are permanent duplicate-payment protection. Users must not
       // delete their own claims after rejection/approval; only admins can clean them up.
