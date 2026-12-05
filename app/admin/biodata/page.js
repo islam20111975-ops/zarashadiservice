@@ -54,7 +54,7 @@ function BiodataAdminPage(){
   const router=useRouter(),params=useSearchParams();
   const [user,setUser]=useState(undefined),[profiles,setProfiles]=useState([]),[form,setForm]=useState(empty);
   const [files,setFiles]=useState([]),[preview,setPreview]=useState([]),[search,setSearch]=useState("");
-  const [saving,setSaving]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[adminView,setAdminView]=useState(null),[viewLoading,setViewLoading]=useState(false);
+  const [saving,setSaving]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[adminView,setAdminView]=useState(null),[viewLoading,setViewLoading]=useState(false),[activeSection,setActiveSection]=useState("list");
 
   useEffect(()=>onAuthStateChanged(auth,setUser),[]);
   useEffect(()=>{
@@ -64,7 +64,9 @@ function BiodataAdminPage(){
 
   useEffect(()=>{
     const edit=params.get("edit");
-    if(!edit||!profiles.length)return;
+    if(!edit)return;
+    setActiveSection("new");
+    if(!profiles.length)return;
     const p=profiles.find(x=>x.id===edit);
     if(!p)return;
     Promise.all([
@@ -92,7 +94,7 @@ function BiodataAdminPage(){
     setFiles(fs);setPreview(fs.map(f=>URL.createObjectURL(f)));setError("");
   }
 
-  function resetForm(){setForm({...empty});setFiles([]);setPreview([]);setError("");setSuccess("");router.replace("/admin/biodata")}
+  function resetForm(){setForm({...empty});setFiles([]);setPreview([]);setError("");setSuccess("");setActiveSection("new");router.replace("/admin/biodata")}
 
   async function save(e){
     e?.preventDefault?.();
@@ -249,6 +251,8 @@ function BiodataAdminPage(){
 
       setError("");
       setSuccess((existing?"✅ SUCCESS — Biodata update ho gaya • Profile ID: ":"✅ SUCCESS — Naya Biodata save ho gaya • Profile ID: ")+id);
+      setActiveSection("list");
+      router.replace("/admin/biodata");
       setTimeout(()=>setSuccess(""),5000);
     }catch(e){
       console.error("Biodata save error:",e);
@@ -286,7 +290,7 @@ function BiodataAdminPage(){
     const [s,cs]=await Promise.all([getDoc(doc(db,"profileBiodataPrivate",p.id)),getDoc(doc(db,"profileContact",p.id))]);
     const d=s.exists()?s.data():{},contact=cs.exists()?cs.data():{};
     setForm({...empty,id:p.id,gender:p.gender||"",...d,phone:contact.phone||""});
-    setPreview(p.photos||[p.photo].filter(Boolean));setFiles([]);router.replace("/admin/biodata?edit="+encodeURIComponent(p.id));window.scrollTo({top:0,behavior:"smooth"});
+    setPreview(p.photos||[p.photo].filter(Boolean));setFiles([]);setActiveSection("new");router.replace("/admin/biodata?edit="+encodeURIComponent(p.id));window.scrollTo({top:0,behavior:"smooth"});
   }
 
   async function remove(p){
@@ -355,7 +359,11 @@ function BiodataAdminPage(){
     <div className="dashTop"><div><span className="eyebrow">ZARA NIKAH SERVICE</span><h1>📋 Biodata Management</h1><p>Har person ka biodata, photo aur description alag record rahega.</p></div><button className="logout" onClick={()=>router.push("/admin")}>← Admin Board</button></div>
     {error&&<div className="errorBox">{error}</div>}
     {success&&<div role="status" aria-live="assertive" style={{position:"fixed",left:"50%",top:"50%",transform:"translate(-50%,-50%)",zIndex:2147483647,width:"min(92vw,560px)",padding:"20px 22px",borderRadius:20,border:"3px solid #168653",background:"#eafff3",color:"#075c35",textAlign:"center",fontWeight:900,fontSize:18,boxShadow:"0 20px 70px rgba(0,0,0,.35)"}}>{success}</div>}
-    <form className="adminBox biodataForm" onSubmit={save}>
+    <div className="cardButtons" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,margin:"18px 0"}}>
+      <button type="button" onClick={()=>{setActiveSection("new");setError("");setSuccess("");}} aria-pressed={activeSection==="new"} style={{minHeight:54,fontWeight:900,border:activeSection==="new"?"2px solid #b58a35":"1px solid #ddd",background:activeSection==="new"?"#eaf6ef":"#fff",color:"#145b3c",borderRadius:14}}>➕ New Biodata</button>
+      <button type="button" onClick={()=>{setActiveSection("list");setError("");setSuccess("");router.replace("/admin/biodata");}} aria-pressed={activeSection==="list"} style={{minHeight:54,fontWeight:900,border:activeSection==="list"?"2px solid #b58a35":"1px solid #ddd",background:activeSection==="list"?"#eaf6ef":"#fff",color:"#145b3c",borderRadius:14}}>📋 All Biodata ({profiles.length})</button>
+    </div>
+    {activeSection==="new"&&<form className="adminBox biodataForm" onSubmit={save}>
       <div className="boxTitle"><div><span className="eyebrow">SEPARATE BIODATA</span><h3>{form.id?"✏️ Edit Biodata":"➕ New Biodata"}</h3></div>{form.id&&<button type="button" className="backAction" style={{width:"auto",marginTop:0}} onClick={resetForm}>+ New</button>}</div>
       <div className="formGrid">
         <input className="adminInput" placeholder="Profile ID (unique)" value={form.id} disabled={!!params.get("edit")} onChange={e=>setForm({...form,id:e.target.value})}/>
@@ -415,9 +423,9 @@ function BiodataAdminPage(){
       <label className="uploadBox">📷 Photos (optional, maximum 5)<input type="file" accept="image/*" multiple onChange={chooseFiles}/><small>Photos compress hokar Firestore mein save hongi.</small></label>
       {preview.length>0&&<div className="photoPreviewGrid">{preview.map((s,i)=><img key={i} src={s} alt={"Preview "+(i+1)}/>)}</div>}
       <div className="messageBox">{saving?"⏳ Biodata save ho raha hai...":form.id?"✏️ Changes save karne ke liye neeche <b>Save Biodata</b> dabayein.":"📝 Biodata bhar kar neeche <b>Save Biodata</b> dabayein. Save hone ke baad neeche <b>All Biodata</b> mein profile dikhegi."}</div><div style={{position:"relative"}}><button type="button" onClick={save} className="primaryAction" style={{width:"100%",marginTop:12,whiteSpace:"nowrap",minHeight:52}} disabled={saving}>{saving?"⏳ Saving...":"💾 Save Biodata"}</button>{success&&<div role="status" aria-live="assertive" style={{marginTop:12,padding:"14px 16px",borderRadius:16,border:"2px solid #168653",background:"#eafff3",color:"#075c35",textAlign:"center",fontWeight:900,fontSize:16,boxShadow:"0 8px 25px rgba(0,0,0,.12)"}}>{success}</div>}</div>
-    </form>
+    </form>}
 
-    <div className="adminList">
+    {activeSection==="list"&&<div className="adminList">
       <div className="listHead"><div><h3>📋 All Biodata</h3><small>Har card ek alag Profile ID hai.</small></div><span>{filtered.length}</span></div>
       <input className="adminInput" placeholder="🔎 Profile ID / Name / Gender search..." value={search} onChange={e=>setSearch(e.target.value)}/>
       {filtered.length===0?<div className="empty">Koi Biodata nahi mila.</div>:filtered.map(p=>{
@@ -427,7 +435,7 @@ function BiodataAdminPage(){
           <div className="cardButtons"><button onClick={()=>edit(p)}>✏️ Edit</button>{p.status==="deleted"?<button onClick={async()=>{try{await setDoc(doc(db,"profiles",p.id),{status:"active",updatedAt:serverTimestamp()},{merge:true});alert("Biodata restore ho gaya.");}catch(e){setError(e.message)}}}>↩️ Restore</button>:<button onClick={()=>remove(p)}>🗑 Hide</button>}<button onClick={()=>viewAdmin(p)}>👁 View</button><button onClick={()=>permanentlyDelete(p)} style={{color:"#b42318",borderColor:"#f3b5b0"}}>❌ Delete</button></div>
         </div>
       })}
-    </div>
+    </div>}
 
     {adminView&&<div onClick={()=>setAdminView(null)} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(20,12,35,.68)",padding:"18px",overflowY:"auto"}}>
       <div onClick={e=>e.stopPropagation()} style={{maxWidth:760,margin:"20px auto",background:"#fff",borderRadius:24,padding:22,boxShadow:"0 25px 80px rgba(0,0,0,.3)",textAlign:"left"}}>
