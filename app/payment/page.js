@@ -3,7 +3,7 @@
 import {Suspense,useEffect,useState} from "react";
 import {useSearchParams,useRouter} from "next/navigation";
 import {GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from "firebase/auth";
-import {collection,doc,getDoc,onSnapshot,query,where,serverTimestamp,setDoc,deleteDoc} from "firebase/firestore";
+import {collection,doc,getDoc,onSnapshot,query,where,serverTimestamp,runTransaction} from "firebase/firestore";
 import {auth,db} from "../../lib/firebase";
 
 function Pay(){
@@ -39,6 +39,7 @@ function Pay(){
  }
 
  async function payFromWallet(){
+  if(saving)return;
   setMsg("");
   if(!user)return setMsg("Pehle Google se login karein.");
   if(!p)return setMsg("Profile available nahi hai.");
@@ -49,29 +50,20 @@ function Pay(){
   try{
    const lockId=user.uid+"_"+profile+"_"+type;
    const lockRef=doc(db,"pendingPaymentLocks",lockId);
-   const lockSnap=await getDoc(lockRef);
-   if(lockSnap.exists()){
-    const oldLock=lockSnap.data()||{};
-    if(oldLock.status==="pending"&&oldLock.requestId){
-     const oldReqSnap=await getDoc(doc(db,"paidAccessRequests",oldLock.requestId));
-     if(oldReqSnap.exists()&&oldReqSnap.data()?.status==="pending")
-      return setMsg("⏳ Is profile ka payment request pehle se Admin ke paas Pending hai. Dobara payment submit na karein.");
-     await deleteDoc(lockRef);
-    }else{
-     return setMsg("⏳ Is profile ki payment request already process ho rahi hai. Page refresh karke status dekhein.");
-    }
-   }
    const reqRef=doc(collection(db,"paidAccessRequests"));
-   try{
-    await setDoc(lockRef,{uid:user.uid,profileId:profile,type,kind:"access",amount,status:"pending",requestId:reqRef.id,createdAt:serverTimestamp()});
-    try{await setDoc(reqRef,{uid:user.uid,profileId:profile,type,amount,status:"pending",paymentMethod:"wallet",utr:"",lockId:lockRef.id,createdAt:serverTimestamp()});}
-    catch(e){try{await deleteDoc(lockRef)}catch{};throw Object.assign(e,{stage:"wallet payment request"})}
-   }catch(e){throw Object.assign(e,{stage:e?.stage||"wallet payment lock"})}
+   const requestData={uid:user.uid,profileId:profile,type,amount,status:"pending",paymentMethod:"wallet",utr:"",lockId:lockRef.id,createdAt:serverTimestamp()};
+   // Create the pending lock and wallet-payment request in one transaction.
+   await runTransaction(db,async tx=>{
+    const lockSnap=await tx.get(lockRef);
+    if(lockSnap.exists())throw new Error("Is profile ka payment request pehle se lock/Pending hai. Page refresh karke status dekhein.");
+    tx.set(lockRef,{uid:user.uid,profileId:profile,type,kind:"access",amount,status:"pending",requestId:reqRef.id,createdAt:serverTimestamp()});
+    tx.set(reqRef,requestData);
+   });
    setMsg("💰 Wallet payment request Admin ko bhej di gayi hai. Approval ke baad ₹"+amount+" Wallet se deduct hoga aur exact Profile "+profile+" unlock hoga.");
   }catch(e){
    const code=e?.code||"";
    if(code==="already-exists")setMsg("❌ Payment lock already use ho chuka hai. Page refresh karke status dekhein.");
-   else if(code==="permission-denied")setMsg("❌ Firebase Permission Denied — "+(e?.stage||"payment request")+" ko Firebase Rules ne reject kiya. Details: "+(e?.message||"Permission denied"));
+   else if(code==="permission-denied")setMsg("❌ Firebase Permission Denied — payment request ko Firebase Rules ne reject kiya. Details: "+(e?.message||"Permission denied"));
    else if(code==="failed-precondition")setMsg("❌ Firebase precondition/configuration error. Page refresh karke dobara try karein.");
    else if(code==="unavailable")setMsg("❌ Firebase service abhi available nahi hai. Internet check karke dobara try karein.");
    else setMsg("❌ Wallet request save nahi hui: "+(e?.message||"Unknown error"));
