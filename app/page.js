@@ -135,7 +135,7 @@ export default function Home(){
   useEffect(()=>{
     if(!r){setData([]);setLoading(false);return}
     setLoading(true);
-    return onSnapshot(collection(db,"profiles"),s=>{
+    return onSnapshot(collection(db,"publicProfiles"),s=>{
       const wanted=String(r).trim().toLowerCase();
       const rows=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>{
         if(p.status==="deleted")return false;
