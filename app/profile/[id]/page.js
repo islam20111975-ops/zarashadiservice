@@ -47,7 +47,7 @@ export default function Profile(){
   };
   loadProfile();
   return()=>{alive=false};
- },[id]);
+ },[id,user]);
 
  useEffect(()=>{
   if(!id){setUnlocked(false);setMobile(false);setPrivateData(null);return;}
