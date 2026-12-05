@@ -31,19 +31,29 @@ export async function GET(request) {
   try {
     const { app } = await verifyAdmin(request);
     const db = getFirestore(app);
-    const [snapshot, userSnapshot] = await Promise.all([
+    const [snapshot, auth] = await Promise.all([
       db.collection("pushSendLogs").orderBy("createdAt", "desc").limit(50).get(),
-      db.collection("users").get()
+      Promise.resolve(getAuth(app))
     ]);
     const logs = snapshot.docs.map(doc => {
       const data = doc.data();
       return { id: doc.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null };
     });
-    const recipientUids = userSnapshot.docs
-      .map(doc => ({ uid: doc.id, email: String(doc.data().email || "").toLowerCase() }))
-      .filter(item => item.uid && !ADMIN_EMAILS.includes(item.email))
-      .map(item => item.uid);
-    return NextResponse.json({ logs, recipientUids, userCount: recipientUids.length });
+    // Broadcast recipients are all Google-provider Firebase Auth accounts,
+    // not only people who have already saved a My Account profile document.
+    const recipientUids = [];
+    let pageToken;
+    do {
+      const page = await auth.listUsers(1000, pageToken);
+      page.users.forEach(user => {
+        if (!user.providerData?.some(provider => provider.providerId === "google.com")) return;
+        if (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())) return;
+        recipientUids.push(user.uid);
+      });
+      pageToken = page.pageToken;
+      if (recipientUids.length >= 10000 && pageToken) break;
+    } while (pageToken);
+    return NextResponse.json({ logs, recipientUids, userCount: recipientUids.length, truncated: !!pageToken });
   } catch (error) {
     return NextResponse.json({ error: error.message || "Logs load failed" }, { status: 401 });
   }
