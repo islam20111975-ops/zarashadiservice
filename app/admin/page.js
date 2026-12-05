@@ -124,7 +124,7 @@ export default function Admin(){
         if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
         const batch=writeBatch(db);
         batch.set(doc(db,"profileBiodataPrivate",p.id),{...biodata,migratedAt:serverTimestamp()},{merge:true});
-        if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\\D/g,""),migratedAt:serverTimestamp()},{merge:true});
+        if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\D/g,""),migratedAt:serverTimestamp()},{merge:true});
         const remove={};privateKeys.forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key))remove[key]=deleteField();});
         batch.update(doc(db,"profiles",p.id),remove);
         batch.commit().catch(e=>console.warn("Could not migrate legacy private profile data:",p.id,e));
@@ -457,7 +457,7 @@ export default function Admin(){
           if(profileSnap.exists())throw new Error("Profile ID "+profileId+" pehle se maujood hai. List refresh karke dobara Approve karein.");
           t.set(profileRef,{profileId,gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
           t.set(biodataRef,privateBiodata,{merge:true});
-          t.set(contactRef,{profileId,phone:String(x.phone||"").replace(/\\D/g,""),updatedAt:serverTimestamp()},{merge:true});
+          t.set(contactRef,{profileId,phone:String(x.phone||"").replace(/\D/g,""),updatedAt:serverTimestamp()},{merge:true});
           t.update(subRef,{status:"approved",paymentStatus:"received",visibility:"public",profileId,approvedAt:serverTimestamp(),expiresAt,approvedBy:user.email,publicProfile:true,activityHistory:arrayUnion({action:"approved",by:user.email||"Admin",at:new Date()})});
         });
         const approvalMessage="Assalamu Alaikum "+(x.name||"User")+" ji,\nAapka Zara Nikah Service profile approve ho gaya hai.\nAapka profile public website par approve ho gaya hai.\nShukriya, Zara Nikah Service.";
@@ -499,7 +499,7 @@ export default function Admin(){
         if(Object.prototype.hasOwnProperty.call(privateBiodata,"community")){privateBiodata.caste=privateBiodata.community;delete privateBiodata.community;}
         if(Object.prototype.hasOwnProperty.call(privateBiodata,"about")){privateBiodata.description=privateBiodata.about;delete privateBiodata.about;}
         batch.set(doc(db,"profileBiodataPrivate",x.profileId),{...privateBiodata,updatedAt:serverTimestamp()},{merge:true});
-        batch.set(doc(db,"profileContact",x.profileId),{profileId:x.profileId,phone:String(privatePhone||"").replace(/\\D/g,""),updatedAt:serverTimestamp()},{merge:true});
+        batch.set(doc(db,"profileContact",x.profileId),{profileId:x.profileId,phone:String(privatePhone||"").replace(/\D/g,""),updatedAt:serverTimestamp()},{merge:true});
       }
       await batch.commit();
       setError("Profile details update ho gayi.");
