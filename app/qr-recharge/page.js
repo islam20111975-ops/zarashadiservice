@@ -3,7 +3,7 @@
 import {Suspense,useEffect,useRef,useState} from "react";
 import {useSearchParams,useRouter} from "next/navigation";
 import {GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from "firebase/auth";
-import {collection,doc,getDoc,getDocs,query,where,serverTimestamp,setDoc,deleteDoc} from "firebase/firestore";
+import {collection,doc,getDoc,getDocs,query,where,serverTimestamp,setDoc,runTransaction} from "firebase/firestore";
 import {auth,db} from "../../lib/firebase";
 
 function PageBody(){
@@ -122,34 +122,28 @@ function PageBody(){
    const claimRef=doc(db,"paymentUtrClaims",claimId);
    const lockRef=doc(db,"pendingPaymentLocks",lockId);
 
-   await setDoc(lockRef,{
-    uid:user.uid,profileId:profile,type,kind:"access",amount,
-    status:"pending",requestId:reqRef.id,createdAt:serverTimestamp()
-   });
-
-   try{
-    await setDoc(claimRef,{
-     uid:user.uid,profileId:profile,type,kind:"access",amount,
-     utr:clean,requestId:reqRef.id,createdAt:serverTimestamp()
-    });
-   }catch(e){
-    try{await deleteDoc(lockRef)}catch(_e){}
-    throw e;
-   }
-
    const requestData={
     uid:user.uid,profileId:profile,type,amount,status:"pending",
     paymentMethod:"upi",utr:clean,phone:digitsPhone,utrClaimId:claimId,lockId,
     createdAt:serverTimestamp()
    };
 
-   try{
-    await setDoc(reqRef,requestData);
-   }catch(e){
-    try{await deleteDoc(claimRef)}catch(_e){}
-    try{await deleteDoc(lockRef)}catch(_e){}
-    throw e;
-   }
+   // Create lock, unique UTR claim, and payment request as one atomic operation.
+   // If any write is rejected, Firestore rolls back all three; no UTR is stranded.
+   await runTransaction(db,async tx=>{
+    const [lockSnap,claimSnap]=await Promise.all([tx.get(lockRef),tx.get(claimRef)]);
+    if(lockSnap.exists())throw new Error("Is profile ka payment request pehle se Pending hai. Admin ke faisle ka intezar karein.");
+    if(claimSnap.exists())throw new Error("Ye UTR pehle hi use ho chuka hai. Naya UTR istemal karein.");
+    tx.set(lockRef,{
+     uid:user.uid,profileId:profile,type,kind:"access",amount,
+     status:"pending",requestId:reqRef.id,createdAt:serverTimestamp()
+    });
+    tx.set(claimRef,{
+     uid:user.uid,profileId:profile,type,kind:"access",amount,
+     utr:clean,requestId:reqRef.id,createdAt:serverTimestamp()
+    });
+    tx.set(reqRef,requestData);
+   });
 
    setUtr("");
    setMsg("✅ Payment request Admin ko bhej di gayi hai. Admin payment verify karke approve karega. Approval se pehle biodata ya mobile access nahi milega.");
