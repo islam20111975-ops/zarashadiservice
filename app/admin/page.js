@@ -375,7 +375,7 @@ export default function Admin(){
 
   function openProfileApprovalWhatsApp(x){
     const raw=String(x?.phone||"").trim();
-    let phone=raw.replace(/\\D/g,"");
+    let phone=raw.replace(/\D/g,"");
     if(phone.startsWith("0")&&phone.length===11)phone=phone.slice(1);
     if(phone.length===10)phone="91"+phone;
     if(!/^91[6-9][0-9]{9}$/.test(phone)){
@@ -383,7 +383,7 @@ export default function Admin(){
       return;
     }
     const profileLine=x.visibility==="admin"?"Aapka profile Admin-only mode mein approve ho gaya hai.":"Aapka profile "+(x.profileId||"")+" public website par approve ho gaya hai.";
-    const message="Assalamu Alaikum "+(x.name||"")+" ji,\\n\\nAapka Zara Nikah Service profile approve ho gaya hai.\\n"+profileLine+"\\nAapki ₹299 registration / 3 months service request approve kar di gayi hai.\\n\\nShukriya,\\nZara Nikah Service";
+    const message="Assalamu Alaikum "+(x.name||"")+" ji,\n\nAapka Zara Nikah Service profile approve ho gaya hai.\n"+profileLine+"\nAapki ₹299 registration / 3 months service request approve kar di gayi hai.\n\nShukriya,\nZara Nikah Service";
     const url="https://wa.me/"+phone+"?text="+encodeURIComponent(message);
     window.open(url,"_blank","noopener,noreferrer");
   }
