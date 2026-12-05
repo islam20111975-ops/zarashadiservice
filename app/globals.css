@@ -2726,3 +2726,38 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
 .adminScrollTop{position:fixed!important;right:20px!important;bottom:22px!important;z-index:9998!important;width:54px!important;height:54px!important;border:2px solid #b58a3b!important;border-radius:50%!important;background:linear-gradient(135deg,#103e30,#176044)!important;color:#fffdf6!important;font-size:30px!important;font-weight:900!important;line-height:1!important;box-shadow:0 8px 24px #0004!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important;transition:transform .2s,box-shadow .2s!important}
 .adminScrollTop:hover{transform:translateY(-3px)!important;box-shadow:0 12px 28px #0005!important}
 @media(max-width:600px){.adminScrollTop{right:13px!important;bottom:15px!important;width:47px!important;height:47px!important;font-size:27px!important}}
+
+
+/* Shared back-to-top control on every page */
+.globalScrollTop{
+  position:fixed;
+  right:20px;
+  bottom:24px;
+  z-index:9999;
+  width:48px;
+  height:48px;
+  border:1px solid #d8c5a0;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(135deg,#064e3b,#047857);
+  color:#fff;
+  font-size:29px;
+  font-weight:900;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:0 8px 24px #064e3b55,0 2px 0 #b89145;
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.globalScrollTop:hover{
+  transform:translateY(-4px);
+  box-shadow:0 12px 28px #064e3b66,0 2px 0 #b89145;
+}
+.globalScrollTop:focus-visible{
+  outline:3px solid #d4af37;
+  outline-offset:3px;
+}
+@media(max-width:600px){
+  .globalScrollTop{right:14px;bottom:18px;width:44px;height:44px;font-size:26px}
+}
