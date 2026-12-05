@@ -35,6 +35,7 @@ export async function GET(request) {
     do {
       const page = await auth.listUsers(1000, pageToken);
       page.users.forEach(user => {
+        if (!user.providerData?.some(provider => provider.providerId === "google.com")) return;
         if (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())) return;
         users.push({
           uid: user.uid,
