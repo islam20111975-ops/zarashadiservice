@@ -40,6 +40,8 @@ function sanitizeAdminPostHtml(input){
 
 export default function Admin(){
   const router=useRouter();
+  const adminContentRef=useRef(null);
+  const [showScrollTop,setShowScrollTop]=useState(false);
   const [user,setUser]=useState(undefined),[tab,setTab]=useState("dashboard"),[error,setError]=useState("");
   const [profiles,setProfiles]=useState([]),[users,setUsers]=useState([]),[authUsers,setAuthUsers]=useState([]),[authUsersLoading,setAuthUsersLoading]=useState(false),[authUsersError,setAuthUsersError]=useState(""),[presence,setPresence]=useState([]);
   const [chats,setChats]=useState([]),[selectedChatId,setSelectedChatId]=useState(""),[chatMessages,setChatMessages]=useState([]),[chatReply,setChatReply]=useState(""),[chatSending,setChatSending]=useState(false);
@@ -59,6 +61,16 @@ export default function Admin(){
   const [saving,setSaving]=useState(false),[requestFilter,setRequestFilter]=useState("all"),[requestSearch,setRequestSearch]=useState(""),[processingAccessId,setProcessingAccessId]=useState("");
   const [pages,setPages]=useState({about:"Zara Nikah Service ek online Nikah aur rishta profile service hai. Hamara maqsad serious rishta search karne wale users ko registered profiles ek simple aur organised platform par available karana hai.\n\nWebsite par profiles ko manage kiya jata hai aur users ko available service ke rules ke mutabik profile information ka access diya jata hai.\n\nZara Nikah Service ka focus simple process, privacy aur Nikah ke liye serious rishta search par hai.\n\nKisi bhi service, profile ya registration se related sawal ke liye Contact page par diye gaye madhyam se message karein.",contact:"Zara Nikah Service se contact karne ke liye website par diye gaye WhatsApp/social contact option ka use karein.\n\nMessage mein apna naam aur apni query ya zaroori details likhein, taaki aapki request ko samajhna aur jawab dena aasaan ho.\n\nProfile, registration, payment, biodata access ya mobile-number access se related sawal bhi message ke zariye bheje ja sakte hain.\n\nPlease bina zaroorat personal ya sensitive information share na karein.",privacy:"Zara Nikah Service users ki information ko service provide karne aur account/profile management ke liye use karta hai.\n\nGoogle login se milne wali basic account information aur user dwara submit ki gayi profile information ko service ke purpose ke liye process kiya ja sakta hai.\n\nPrivate biodata, contact/mobile number aur payment-related information ko public profile par bina authorised access ke display nahi kiya jata.\n\nPayment ke waqt diya gaya UTR/Transaction ID payment verification aur request processing ke liye use kiya ja sakta hai.\n\nUsers ko apni personal information sirf utni hi submit karni chahiye jitni service ke liye zaroori ho. Kisi privacy concern ke liye Contact page ke madhyam se message karein.",terms:"Zara Nikah Service par users registered rishta profiles dekhne aur website par available services ka use kar sakte hain.\n\nRegistration, profile information, payment aur access request ke waqt sahi information dena user ki responsibility hai.\n\nBiodata ya mobile-number access paid service ke roop mein available ho sakta hai. Payment request verification aur approval ke baad access diya jata hai.\n\nWebsite par kisi profile ki personal information ka misuse, unauthorised copying, sharing ya harassment ke liye use nahi kiya jana chahiye.\n\nZara Nikah Service par dikhayi gayi profile information ko users ko respect aur privacy ke saath use karna chahiye.\n\nService ke rules, fees aur available features ko zaroorat ke mutabik update kiya ja sakta hai. Website ka use karte rehne ka matlab updated terms ko follow karna hai."});
 
+  useEffect(()=>{
+    const onScroll=()=>setShowScrollTop(window.scrollY>320);
+    onScroll();
+    window.addEventListener("scroll",onScroll,{passive:true});
+    return()=>window.removeEventListener("scroll",onScroll);
+  },[]);
+  useEffect(()=>{
+    if(!ADMINS.includes(user?.email?.toLowerCase()))return;
+    adminContentRef.current?.scrollIntoView({behavior:"smooth",block:"start"});
+  },[tab,user]);
   useEffect(()=>onAuthStateChanged(auth,setUser),[]);
   useEffect(()=>{
     if(!ADMINS.includes(user?.email?.toLowerCase()))return;
@@ -947,6 +959,7 @@ export default function Admin(){
     <div className="dashTop"><div><span className="eyebrow">ZARA NIKAH SERVICE</span><h1>Central Admin Board</h1><p>Users, biodata, payments, wallet aur access sab ek jagah.</p></div><button className="logout" onClick={logout}>🚪 Logout</button></div>
     <div className="adminUser">👤 <span>Admin</span> <b>{user.email}</b></div>
     <div className="adminNav">{nav.map(n=><button key={n[0]} className={tab===n[0]?"active":""} onClick={()=>n[0]==="biodata"?router.push("/admin/biodata"):setTab(n[0])}>{n[1]}</button>)}</div>
+    <div ref={adminContentRef} className="adminTabContent" id="admin-tab-content">
     {error&&<div className="errorBox">{error}</div>}
 
     {tab==="dashboard"&&<div className="dashboardGrid">
@@ -992,5 +1005,7 @@ export default function Admin(){
   <button className="primaryAction" style={{flex:"1 1 220px"}}>💾 Appearance Save →</button>
   {wallPreview&&<button type="button" className="backAction" style={{flex:"1 1 180px",marginTop:0,color:"#b42318",background:"#fff1f2"}} onClick={deleteAppearance}>❌ Delete Wallpaper</button>}
 </div></form><form className="adminBox" onSubmit={saveSocial}><h3>📲 Social Links</h3><input className="adminInput" placeholder="WhatsApp" value={social.whatsapp} onChange={e=>setSocial({...social,whatsapp:e.target.value})}/><input className="adminInput" placeholder="Facebook" value={social.facebook} onChange={e=>setSocial({...social,facebook:e.target.value})}/><input className="adminInput" placeholder="Instagram" value={social.instagram} onChange={e=>setSocial({...social,instagram:e.target.value})}/><button className="primaryAction">💾 Social Save →</button></form></>}
+    </div>
+    {showScrollTop&&<button type="button" className="adminScrollTop" aria-label="Page ke upar jayein" title="Upar jayein" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}>↑</button>}
   </section></main>;
 }
