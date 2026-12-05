@@ -2719,3 +2719,10 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
   main:has(.heroHome) .footerNav{gap:7px 12px!important;padding:0 12px!important}
   main:has(.heroHome) .footerNav a{font-size:12px!important}
 }
+
+/* Admin tab navigation: bring selected panel into view and provide a quick return arrow */
+.dashboardPage .adminTabContent{scroll-margin-top:16px;min-height:180px}
+.dashboardPage .adminNav{scroll-margin-top:12px}
+.adminScrollTop{position:fixed!important;right:20px!important;bottom:22px!important;z-index:9998!important;width:54px!important;height:54px!important;border:2px solid #b58a3b!important;border-radius:50%!important;background:linear-gradient(135deg,#103e30,#176044)!important;color:#fffdf6!important;font-size:30px!important;font-weight:900!important;line-height:1!important;box-shadow:0 8px 24px #0004!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important;transition:transform .2s,box-shadow .2s!important}
+.adminScrollTop:hover{transform:translateY(-3px)!important;box-shadow:0 12px 28px #0005!important}
+@media(max-width:600px){.adminScrollTop{right:13px!important;bottom:15px!important;width:47px!important;height:47px!important;font-size:27px!important}}
