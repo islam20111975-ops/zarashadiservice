@@ -136,33 +136,28 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Public cards use this collection only for profile ID, gender, photos and status.
-    // Never store private biodata or phone numbers in /profiles.
-    // Safe public card records only; private biodata and phone numbers live elsewhere.
+    // Public card documents contain only display-safe fields (ID, gender, photos,
+    // status and dates). All writes are admin-only and restricted to this allowlist.
+    // The homepage uses an unfiltered collection query, so public reads must be
+    // unconditional here; privacy is enforced by the admin-only write allowlist.
     match /publicProfiles/{profileId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
-    }
-
-    match /profiles/{profileId} {
-      // Admin can inspect and clean legacy records. Public users can read only
-      // records that do not contain private owner identifiers.
-      allow read: if isAdmin() || resource.data.keys().hasOnly([
-        "profileId","gender","photos","photo","image","imageUrl","photoURL","profilePhoto","picture","sex","profileGender","category","type","title","id","status","verified","createdAt","approvedAt","expiresAt","updatedAt"
-      ]);
-      // New public profile documents may contain only safe card fields.
-      allow create: if isAdmin()
+      allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
-          "profileId","gender","photos","photo","image","imageUrl","photoURL","profilePhoto","picture","sex","profileGender","category","type","title","id","status","verified","createdAt","approvedAt","expiresAt","updatedAt"
-        ]);
-      // For legacy profiles, allow admins to edit only these public-card fields.
-      // This avoids permission-denied when an old document already has legacy keys,
-      // without allowing private biodata or phone fields to be added/changed.
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "profileId","gender","photos","photo","image","imageUrl","photoURL","profilePhoto","picture","sex","profileGender","category","type","title","id","status","verified","createdAt","approvedAt","expiresAt","updatedAt"
+          "profileId","gender","photos","photo","image","imageUrl","photoURL",
+          "profilePhoto","picture","sex","profileGender","category","type",
+          "title","id","status","verified","createdAt","approvedAt","expiresAt","updatedAt"
         ]);
       allow delete: if isAdmin();
+    }
+
+    // Legacy /profiles documents may contain private fields. Never expose this
+    // collection to customers. Admin code reads it to migrate old biodata into
+    // /profileBiodataPrivate and safe card data into /publicProfiles.
+    // Admin CRUD must be unrestricted so migration can remove legacy private
+    // fields and the Biodata board can create/edit existing profile records.
+    match /profiles/{profileId} {
+      allow read, create, update, delete: if isAdmin();
     }
 
     match /profileBiodataPrivate/{profileId} {
