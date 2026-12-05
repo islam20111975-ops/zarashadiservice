@@ -98,6 +98,18 @@ export default function Admin(){
       unsubs.push(onSnapshot(q,s=>{const rows=s.docs.map(d=>({id:d.id,...d.data()})); if(ordered) rows.sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)); setter(rows)},e=>setError(path+" load error: "+e.message)));
     };
     watch("homePosts",setPosts,true);watch("faqItems",setFaqs,true);unsubs.push(onSnapshot(doc(db,"settings","homeTicker"),snap=>setTickerText(snap.exists()?(snap.data().text||""):""),e=>setError("Ticker load error: "+e.message)));watch("profiles",rows=>{
+      // Clean legacy private identifiers from public profile documents.
+      rows.forEach(p=>{
+        if(["ownerUid","ownerEmail","email","phone","uid"].some(key=>Object.prototype.hasOwnProperty.call(p,key))){
+          updateDoc(doc(db,"profiles",p.id),{
+            ownerUid:deleteField(),
+            ownerEmail:deleteField(),
+            email:deleteField(),
+            phone:deleteField(),
+            uid:deleteField()
+          }).catch(e=>console.warn("Could not clean private profile fields:",p.id,e));
+        }
+      });
       setProfiles(rows);
       syncSliderImages(rows);
       const profileIds=rows.filter(p=>p.status!=="deleted"&&((Array.isArray(p.photos)&&p.photos[0])||p.photo)).sort((x,y)=>x.id.localeCompare(y.id)).map(p=>p.id);
