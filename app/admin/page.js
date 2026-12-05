@@ -3,7 +3,7 @@
 import {useEffect,useState,useRef} from "react";
 import {useRouter} from "next/navigation";
 import {GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "firebase/auth";
-import {collection,doc,getDoc,getDocs,onSnapshot,setDoc,serverTimestamp,updateDoc,runTransaction,addDoc,deleteDoc,writeBatch,arrayUnion} from "firebase/firestore";
+import {collection,doc,getDoc,getDocs,onSnapshot,setDoc,serverTimestamp,updateDoc,runTransaction,addDoc,deleteDoc,writeBatch,arrayUnion,deleteField} from "firebase/firestore";
 import {auth,db} from "../../lib/firebase";
 
 const ADMINS=["ngogrant454@gmail.com","islam20111975@gmail.com"];
@@ -405,7 +405,7 @@ export default function Admin(){
       }else{
         const nextNum=profiles.reduce((m,p)=>Math.max(m,Number(String(p.id).replace(/\D/g,""))||0),0)+1;
         const profileId=String(nextNum).padStart(3,"0");
-        const liveProfile={id:profileId,name:x.name||"",age:Number(x.age)||"",height:x.height||"",city:x.city||"",state:x.state||"",language:x.language||"",religion:x.religion||"Muslim",community:x.community||"",education:x.education||"",occupation:x.occupation||"",maritalStatus:x.maritalStatus||"",about:x.about||"",gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],image:x.photo||"",status:"active",verified:true,ownerUid:x.uid||"",ownerEmail:x.email||"",registrationFee:299,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt:new Date(now+90*24*60*60*1000)};
+        const liveProfile={id:profileId,name:x.name||"",age:Number(x.age)||"",height:x.height||"",city:x.city||"",state:x.state||"",language:x.language||"",religion:x.religion||"Muslim",community:x.community||"",education:x.education||"",occupation:x.occupation||"",maritalStatus:x.maritalStatus||"",about:x.about||"",gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],image:x.photo||"",status:"active",verified:true,registrationFee:299,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt:new Date(now+90*24*60*60*1000)};
         await setDoc(doc(db,"profiles",profileId),liveProfile);
         await updateDoc(subRef,{status:"approved",paymentStatus:"received",visibility:"public",profileId,approvedAt:serverTimestamp(),expiresAt:new Date(now+90*24*60*60*1000),approvedBy:user.email,publicProfile:true,activityHistory:arrayUnion({action:"approved",by:user.email||"Admin",at:new Date()})});
         const approvalMessage="Assalamu Alaikum "+(x.name||"User")+" ji,\nAapka Zara Nikah Service profile approve ho gaya hai.\nAapka profile public website par approve ho gaya hai.\nShukriya, Zara Nikah Service.";
