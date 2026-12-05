@@ -22,7 +22,7 @@ function Pay(){
  },[user]);
  useEffect(()=>{
   if(!profile)return;
-  getDoc(doc(db,"profiles",profile)).then(s=>setP(s.exists()&&s.data().status!=="deleted"?{id:s.id,...s.data()}:null)).catch(()=>setP(null));
+  getDoc(doc(db,"publicProfiles",profile)).then(s=>setP(s.exists()&&s.data().status!=="deleted"?{id:s.id,...s.data()}:null)).catch(()=>setP(null));
  },[profile]);
  useEffect(()=>{
   if(!user)return;
