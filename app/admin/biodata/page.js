@@ -191,6 +191,15 @@ function BiodataAdminPage(){
 
       const batch=writeBatch(db);
       batch.set(doc(db,"profiles",id),profileData,{merge:true});
+      // Keep the public card mirror in sync; it contains no private biodata or phone.
+      batch.set(doc(db,"publicProfiles",id),{
+        profileId:id,
+        gender:profileData.gender,
+        photos:profileData.photos,
+        photo:profileData.photo,
+        status:profileData.status,
+        updatedAt:serverTimestamp()
+      },{merge:true});
       batch.set(doc(db,"profileBiodataPrivate",id),biodataData,{merge:true});
       batch.set(doc(db,"profileContact",id),{
         profileId:id,
@@ -297,7 +306,10 @@ function BiodataAdminPage(){
     if(p.status==="deleted")return;
     if(!confirm("Is biodata ko hide karein? Paid payment/access history delete nahi hogi."))return;
     try{
-      await setDoc(doc(db,"profiles",p.id),{status:"deleted",updatedAt:serverTimestamp()},{merge:true});
+      const batch=writeBatch(db);
+      batch.set(doc(db,"profiles",p.id),{status:"deleted",updatedAt:serverTimestamp()},{merge:true});
+      batch.set(doc(db,"publicProfiles",p.id),{profileId:p.id,status:"deleted",updatedAt:serverTimestamp()},{merge:true});
+      await batch.commit();
       alert("Biodata hide ho gaya.");
     }catch(e){setError(e.message)}
   }
@@ -314,6 +326,7 @@ function BiodataAdminPage(){
       const batch=writeBatch(db);
 
       batch.delete(doc(db,"profiles",p.id));
+      batch.delete(doc(db,"publicProfiles",p.id));
       batch.delete(doc(db,"profileBiodataPrivate",p.id));
       batch.delete(doc(db,"profileContact",p.id));
       batch.delete(doc(db,"homeSliderImages",p.id));
@@ -432,7 +445,7 @@ function BiodataAdminPage(){
         const photos=p.photos?.length?p.photos:[p.photo].filter(Boolean);
         return <div className="userAdminCard" key={p.id}>
           <div className="rowProfile">{photos[0]?<img src={photos[0]} alt=""/>:<div className="rowPlaceholder">📷</div>}<div><b>{p.id}</b>{p.gender&&<small>{p.gender==="female"?"Female":"Male"}</small>}<small>{p.status==="deleted"?"⚠️ Hidden":"✓ Active"}</small></div></div>
-          <div className="cardButtons"><button onClick={()=>edit(p)}>✏️ Edit</button>{p.status==="deleted"?<button onClick={async()=>{try{await setDoc(doc(db,"profiles",p.id),{status:"active",updatedAt:serverTimestamp()},{merge:true});alert("Biodata restore ho gaya.");}catch(e){setError(e.message)}}}>↩️ Restore</button>:<button onClick={()=>remove(p)}>🗑 Hide</button>}<button onClick={()=>viewAdmin(p)}>👁 View</button><button onClick={()=>permanentlyDelete(p)} style={{color:"#b42318",borderColor:"#f3b5b0"}}>❌ Delete</button></div>
+          <div className="cardButtons"><button onClick={()=>edit(p)}>✏️ Edit</button>{p.status==="deleted"?<button onClick={async()=>{try{const batch=writeBatch(db);batch.set(doc(db,"profiles",p.id),{status:"active",updatedAt:serverTimestamp()},{merge:true});batch.set(doc(db,"publicProfiles",p.id),{profileId:p.id,gender:p.gender||"",photos:p.photos||[],photo:p.photo||"",status:"active",updatedAt:serverTimestamp()},{merge:true});await batch.commit();alert("Biodata restore ho gaya.");}catch(e){setError(e.message)}}}>↩️ Restore</button>:<button onClick={()=>remove(p)}>🗑 Hide</button>}<button onClick={()=>viewAdmin(p)}>👁 View</button><button onClick={()=>permanentlyDelete(p)} style={{color:"#b42318",borderColor:"#f3b5b0"}}>❌ Delete</button></div>
         </div>
       })}
     </div>}
