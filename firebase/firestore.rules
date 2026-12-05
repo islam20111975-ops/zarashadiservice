@@ -178,7 +178,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       // A claim is valid only when the same atomic transaction creates a
       // matching pending profile submission owned by the signed-in user.
-      allow create: if signedIn()
+      allow create: if isAdmin() || (signedIn()
         && request.resource.data.keys().hasOnly(["uid","submissionId","utr","createdAt"])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.submissionId is string
@@ -187,7 +187,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.utr == request.resource.data.utr
-        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.status == "pending";
+        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.status == "pending");
       allow update, delete: if isAdmin();
     }
 
@@ -216,6 +216,22 @@ service cloud.firestore {
             && ((request.resource.data.type == "biodata" && (request.resource.data.amount == 99 || request.resource.data.amount == 100))
               || (request.resource.data.type == "mobile" && (request.resource.data.amount == 299 || request.resource.data.amount == 500)))
           )
+        )
+        && (
+          (request.resource.data.kind == "recharge"
+            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.uid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.utr == request.resource.data.utr
+            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.utrClaimId == utrId
+            && getAfter(/databases/$(database)/documents/walletRechargeRequests/$(request.resource.data.requestId)).data.status == "pending")
+          ||
+          (request.resource.data.kind == "access"
+            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.uid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.profileId == request.resource.data.profileId
+            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.type == request.resource.data.type
+            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.amount == request.resource.data.amount
+            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.utr == request.resource.data.utr
+            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.utrClaimId == utrId
+            && getAfter(/databases/$(database)/documents/paidAccessRequests/$(request.resource.data.requestId)).data.status == "pending")
         );
       // UTR claims are permanent duplicate-payment protection. Users must not
       // delete their own claims after rejection/approval; only admins can clean them up.
