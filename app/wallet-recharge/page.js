@@ -3,7 +3,7 @@
 import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import {GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from "firebase/auth";
-import {doc,getDoc,collection,onSnapshot,query,where,serverTimestamp,setDoc,deleteDoc} from "firebase/firestore";
+import {doc,getDoc,collection,onSnapshot,query,where,serverTimestamp,runTransaction} from "firebase/firestore";
 import {auth,db} from "../../lib/firebase";
 
 const RECHARGE_OPTIONS=[100,500,1000];
@@ -46,27 +46,19 @@ export default function WalletRecharge(){
   try{
    const lockId=user.uid+"_recharge_"+n;
    const lockRef=doc(db,"pendingPaymentLocks",lockId);
-   const lockSnap=await getDoc(lockRef);
-   if(lockSnap.exists()){
-    const oldLock=lockSnap.data()||{};
-    if(oldLock.status==="pending"&&oldLock.requestId){
-     const oldReqSnap=await getDoc(doc(db,"walletRechargeRequests",oldLock.requestId));
-     if(oldReqSnap.exists()&&oldReqSnap.data()?.status==="pending")
-      return setMsg("⏳ Is amount ka recharge pehle se Admin ke paas Pending hai. Dobara payment submit na karein.");
-     await deleteDoc(lockRef);
-    }else{
-     return setMsg("⏳ Is recharge ki payment already process ho rahi hai. Page refresh karke status dekhein.");
-    }
-   }
    const reqRef=doc(collection(db,"walletRechargeRequests"));
    const claimRef=doc(db,"paymentUtrClaims",clean.toLowerCase());
-   try{
-    await setDoc(lockRef,{uid:user.uid,kind:"recharge",amount:n,status:"pending",requestId:reqRef.id,createdAt:serverTimestamp()});
-    try{await setDoc(claimRef,{uid:user.uid,utr:clean,kind:"recharge",amount:n,requestId:reqRef.id,createdAt:serverTimestamp()});}
-    catch(e){try{await deleteDoc(lockRef)}catch{};throw Object.assign(e,{stage:"UTR claim"})}
-    try{await setDoc(reqRef,{uid:user.uid,email:user.email||"",name:profile.name||"",phone:profile.phone||"",amount:n,utr:clean,status:"pending",paymentMethod:method,utrClaimId:claimRef.id,lockId:lockRef.id,createdAt:serverTimestamp()});}
-    catch(e){try{await deleteDoc(claimRef);await deleteDoc(lockRef)}catch{};throw Object.assign(e,{stage:"recharge request"})}
-   }catch(e){throw Object.assign(e,{stage:e?.stage||"recharge lock"})}
+   const requestData={uid:user.uid,email:user.email||"",name:profile.name||"",phone:profile.phone||"",amount:n,utr:clean,status:"pending",paymentMethod:method,utrClaimId:claimRef.id,lockId:lockRef.id,createdAt:serverTimestamp()};
+   // Lock, unique UTR claim and recharge request are saved atomically.
+   // If one write fails, Firestore rolls back all three records.
+   await runTransaction(db,async tx=>{
+    const [lockSnap,claimSnap]=await Promise.all([tx.get(lockRef),tx.get(claimRef)]);
+    if(lockSnap.exists())throw new Error("Is amount ka recharge lock pehle se maujood hai. Admin ke faisle ka intezar karein.");
+    if(claimSnap.exists())throw new Error("Ye UTR pehle hi use ho chuka hai. Naya UTR istemal karein.");
+    tx.set(lockRef,{uid:user.uid,kind:"recharge",amount:n,status:"pending",requestId:reqRef.id,createdAt:serverTimestamp()});
+    tx.set(claimRef,{uid:user.uid,utr:clean,kind:"recharge",amount:n,requestId:reqRef.id,createdAt:serverTimestamp()});
+    tx.set(reqRef,requestData);
+   });
    setUtr("");
    setMsg("⏳ Recharge request Admin ko bhej di gayi hai. UTR verify hone ke baad ₹"+n+" Wallet me add hoga.");
   }catch(e){
