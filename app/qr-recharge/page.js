@@ -22,7 +22,7 @@ function PageBody(){
  },[]);
  useEffect(()=>{
   if(!profile)return;
-  getDoc(doc(db,"profiles",profile)).then(s=>setProfileData(s.exists()&&s.data().status!=="deleted"?{id:s.id,...s.data()}:null)).catch(()=>setProfileData(null));
+  getDoc(doc(db,"publicProfiles",profile)).then(s=>setProfileData(s.exists()&&s.data().status!=="deleted"?{id:s.id,...s.data()}:null)).catch(()=>setProfileData(null));
  },[profile]);
  useEffect(()=>{
   if(!user||!profile)return;
