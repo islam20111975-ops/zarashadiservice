@@ -129,6 +129,12 @@ export default function Admin(){
       // Migrate legacy biodata/contact out of public profile cards before stripping it.
       const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","company","maritalStatus","about","address","income","dob","birthPlace","district","nativePlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
       rows.forEach(p=>{
+        // Publish only safe card fields; private biodata and contact details stay protected.
+        const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
+        ["gender","sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
+          if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)publicCard[key]=p[key];
+        });
+        setDoc(doc(db,"publicProfiles",p.id),publicCard,{merge:true}).catch(e=>console.warn("Public card sync failed:",p.id,e));
         if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
         const biodata={profileId:p.id};
         privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)biodata[key]=p[key];});
@@ -468,6 +474,7 @@ export default function Admin(){
           if(!submissionSnap.exists()||submissionSnap.data().status!=="pending")throw new Error("Request already process ho chuki hai.");
           if(profileSnap.exists())throw new Error("Profile ID "+profileId+" pehle se maujood hai. List refresh karke dobara Approve karein.");
           t.set(profileRef,{profileId,gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
+          t.set(doc(db,"publicProfiles",profileId),{profileId,gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
           t.set(biodataRef,privateBiodata,{merge:true});
           t.set(contactRef,{profileId,phone:String(x.phone||"").replace(/\D/g,""),updatedAt:serverTimestamp()},{merge:true});
           t.update(subRef,{status:"approved",paymentStatus:"received",visibility:"public",profileId,approvedAt:serverTimestamp(),expiresAt,approvedBy:user.email,publicProfile:true,activityHistory:arrayUnion({action:"approved",by:user.email||"Admin",at:new Date()})});
@@ -517,6 +524,7 @@ export default function Admin(){
           if(submissionSnap.data().status!=="approved"||String(submissionSnap.data().profileId)!==String(row.profileId))throw new Error("Profile "+id+" ka record badal gaya hai. Refresh karke check karein.");
           t.update(submissionRef,{gender:"male",editedAt:serverTimestamp(),editedBy:user.email||"Admin",activityHistory:arrayUnion({action:"gender_corrected_to_male",by:user.email||"Admin",at:new Date()})});
           t.update(profileRef,{gender:"male",updatedAt:serverTimestamp()});
+          t.set(doc(db,"publicProfiles",row.profileId),{profileId:row.profileId,gender:"male",updatedAt:serverTimestamp()},{merge:true});
           t.update(biodataRef,{gender:"male",updatedAt:serverTimestamp()});
         });
       }
@@ -563,6 +571,7 @@ export default function Admin(){
         if(profileRef&&profileSnap?.exists()&&profileSnap.data().status!=="deleted"){
           // Keep this update within the public-profile rules allowlist.
           t.update(profileRef,{status:"deleted",updatedAt:serverTimestamp()});
+          t.set(doc(db,"publicProfiles",profileId),{profileId,status:"deleted",updatedAt:serverTimestamp()},{merge:true});
         }
         t.update(submissionRef,{
           status:"deleted",
