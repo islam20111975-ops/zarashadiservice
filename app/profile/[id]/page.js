@@ -14,6 +14,8 @@ export default function Profile(){
  const {id}=useParams(),router=useRouter();
  const [p,setP]=useState(null),[privateData,setPrivateData]=useState(null),[user,setUser]=useState(null),[customerInfo,setCustomerInfo]=useState({}),[branding,setBranding]=useState({logo:"",appIcon:""});
  const [loading,setLoading]=useState(true),[unlocked,setUnlocked]=useState(false),[mobile,setMobile]=useState(false),[lightbox,setLightbox]=useState(false),[loadError,setLoadError]=useState(""),[loginError,setLoginError]=useState("");
+ const profileGender=String(p?.gender||p?.sex||p?.profileGender||p?.category||p?.type||"").trim().toLowerCase();
+ const isMaleProfile=profileGender==="male";
 
  useEffect(()=>onAuthStateChanged(auth,setUser),[]);
  useEffect(()=>{
@@ -43,10 +45,29 @@ export default function Profile(){
  },[id]);
 
  useEffect(()=>{
-  if(!id||!user){setUnlocked(false);setMobile(false);setPrivateData(null);return;}
+  if(!id){setUnlocked(false);setMobile(false);setPrivateData(null);return;}
   let alive=true,timer=null,privateUnsubscribe=null;
+  const subscribePrivateBiodata=()=>{
+   if(privateUnsubscribe)return;
+   privateUnsubscribe=onSnapshot(doc(db,"profileBiodataPrivate",id),snap=>{
+    if(!alive)return;
+    if(snap.exists()){setPrivateData(snap.data()||{});setLoadError("")}
+    else{setPrivateData({});setLoadError("Biodata abhi available nahi hai.")}
+   },e=>{if(alive)setLoadError(e?.message||"Biodata load nahi ho saka.")});
+  };
   const loadAccess=async()=>{
    try{
+    if(isMaleProfile){
+     // Male biodata is public; only the WhatsApp contact action stays paid.
+     setUnlocked(true);
+     subscribePrivateBiodata();
+     if(!user){setMobile(false);return;}
+     const snap=await getDocs(query(collection(db,"paidAccessRequests"),where("uid","==",user.uid)));
+     const matches=snap.docs.map(d=>d.data()).filter(x=>x.profileId===id);
+     if(alive)setMobile(matches.some(x=>x.type==="mobile"&&x.status==="approved"));
+     return;
+    }
+    if(!user){setUnlocked(false);setMobile(false);setPrivateData(null);return;}
     const snap=await getDocs(query(collection(db,"paidAccessRequests"),where("uid","==",user.uid)));
     const matches=snap.docs.map(d=>d.data()).filter(x=>x.profileId===id);
     const biodataOk=matches.some(x=>x.type==="biodata"&&x.status==="approved");
@@ -54,15 +75,13 @@ export default function Profile(){
     if(!alive)return;
     setUnlocked(biodataOk);setMobile(mobileOk);
     if(privateUnsubscribe){privateUnsubscribe();privateUnsubscribe=null;}
-    if(biodataOk){
-      privateUnsubscribe=onSnapshot(doc(db,"profileBiodataPrivate",id),snap=>{if(!alive)return;if(snap.exists()){setPrivateData(snap.data()||{});setLoadError("")}else{setPrivateData({});setLoadError("")}},e=>{if(alive)setLoadError(e?.message||"Biodata load nahi ho saka.")});
-    }else setPrivateData(null);
-    
+    if(biodataOk)subscribePrivateBiodata();
+    else setPrivateData(null);
    }catch(e){if(alive)setLoadError(e?.message||"Access status load nahi ho saka.")}
   };
   loadAccess();timer=setInterval(loadAccess,3000);
   return()=>{alive=false;if(timer)clearInterval(timer);if(privateUnsubscribe)privateUnsubscribe()};
- },[id,user]);
+ },[id,user,profileGender]);
 
  async function login(){setLoginError("");try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){setLoginError(e?.message||"Google Login nahi ho saka.")}}
  function openWhatsAppRequest(){
@@ -111,7 +130,7 @@ export default function Profile(){
     <span className="profileId">{id}</span>
     <h1>{unlocked&&biodataAvailable?(d.name||"Biodata"):"Marriage Profile"}</h1>
 
-    {!unlocked?<><p className="detailLead">Complete biodata ke liye ₹99 payment required hai.</p><div className="notice">Pay ₹99 to view the complete biodata</div><button className="primaryAction" onClick={()=>user?router.push("/payment?profile="+encodeURIComponent(id)+"&type=biodata"):login()}>₹99 Biodata Unlock →</button></>:
+    {!(isMaleProfile||unlocked)?<><p className="detailLead">Complete biodata ke liye ₹99 payment required hai.</p><div className="notice">Pay ₹99 to view the complete biodata</div><button className="primaryAction" onClick={()=>user?router.push("/payment?profile="+encodeURIComponent(id)+"&type=biodata"):login()}>₹99 Biodata Unlock →</button></>:
     <div className="biodataBox">
       {biodataAvailable&&<div className="biodataTitle">💍 Complete Biodata</div>}
 
@@ -171,7 +190,7 @@ export default function Profile(){
       </Section>
 
       {mobile&&<><div className="notice">✅ ₹299 Mobile Access approve ho gaya hai. Ab WhatsApp par profile aur aapki jaankari ke saath message kholein. Message bhejne se pehle aap use dekh sakte hain.</div><button className="primaryAction" type="button" onClick={openWhatsAppRequest}>🟢 WhatsApp par baat karein →</button></>}
-      {!mobile&&<><div className="notice">📱 Pay ₹299 to view Mobile Number</div><button className="primaryAction" onClick={()=>router.push("/payment?profile="+encodeURIComponent(id)+"&type=mobile")}>₹299 Mobile Number Access →</button></>}
+      {!mobile&&<><div className="notice">🔒 ₹299 payment approve hone ke baad hi WhatsApp button dikhega. Mobile number yahan display nahi hoga.</div><button className="primaryAction" onClick={()=>router.push("/payment?profile="+encodeURIComponent(id)+"&type=mobile")}>₹299 WhatsApp Access →</button></>}
     </div>}
 
     {!user&&<><p className="small">Google login is required for payment/access.</p>{loginError&&<div className="errorBox">{loginError}</div>}</>}
@@ -180,6 +199,6 @@ export default function Profile(){
    </div>
   </section>
 
-  {lightbox&&<div className="photoLightbox" onClick={()=>setLightbox(false)}><div className="galleryCard" onClick={e=>e.stopPropagation()}><button aria-label="Close" className="galleryClose" onClick={()=>setLightbox(false)}>✕</button><div className="galleryScroll"><div className="galleryPaymentHeader"><b>Profile {id} • {photos.length} Photo{photos.length===1?"":"s"}</b><span>सभी फोटो देखने के लिए ऊपर/नीचे करें</span></div>{photos.map((s,i)=><div className="galleryPhoto" key={i}><img src={s} alt={"Profile "+id+" photo "+(i+1)}/><span className="galleryPhotoCount">{i+1} / {photos.length}</span></div>)}<div className="lightboxPayment"><b>💍 Profile {id} का पूरा Biodata</b><span>पूरी जानकारी देखने के लिए ₹99 भुगतान करें</span><button className="primaryAction" onClick={()=>{setLightbox(false);user?router.push("/payment?profile="+encodeURIComponent(id)+"&type=biodata"):login()}}>₹99 Biodata Unlock →</button></div></div></div></div>}
+  {lightbox&&<div className="photoLightbox" onClick={()=>setLightbox(false)}><div className="galleryCard" onClick={e=>e.stopPropagation()}><button aria-label="Close" className="galleryClose" onClick={()=>setLightbox(false)}>✕</button><div className="galleryScroll"><div className="galleryPaymentHeader"><b>Profile {id} • {photos.length} Photo{photos.length===1?"":"s"}</b><span>सभी फोटो देखने के लिए ऊपर/नीचे करें</span></div>{photos.map((s,i)=><div className="galleryPhoto" key={i}><img src={s} alt={"Profile "+id+" photo "+(i+1)}/><span className="galleryPhotoCount">{i+1} / {photos.length}</span></div>)}<div className="lightboxPayment">{isMaleProfile?<><b>💍 Male Profile {id}</b><span>पूरा biodata profile page par sabhi visitors ke liye available hai.</span></>:<><b>💍 Profile {id} का पूरा Biodata</b><span>पूरी जानकारी देखने के लिए ₹99 भुगतान करें</span><button className="primaryAction" onClick={()=>{setLightbox(false);user?router.push("/payment?profile="+encodeURIComponent(id)+"&type=biodata"):login()}}>₹99 Biodata Unlock →</button></>}</div></div></div></div>}
  </main>;
 }
