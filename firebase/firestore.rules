@@ -109,9 +109,13 @@ service cloud.firestore {
     match /profiles/{profileId} {
       // Admin can inspect and clean legacy records. Public users can read only
       // records that do not contain private owner identifiers.
-      allow read: if isAdmin() || !resource.data.keys().hasAny(["ownerUid","ownerEmail","email","phone","uid"]);
+      allow read: if isAdmin() || resource.data.keys().hasOnly([
+        "profileId","gender","photos","photo","status","verified","createdAt","approvedAt","expiresAt","updatedAt"
+      ]);
       allow create, update: if isAdmin()
-        && !request.resource.data.keys().hasAny(["ownerUid","ownerEmail","email","phone","uid"]);
+        && request.resource.data.keys().hasOnly([
+          "profileId","gender","photos","photo","status","verified","createdAt","approvedAt","expiresAt","updatedAt"
+        ]);
       allow delete: if isAdmin();
     }
 
@@ -172,11 +176,18 @@ service cloud.firestore {
     match /profileSubmissionUtrClaims/{utrId} {
       allow get: if signedIn();
       allow list: if isAdmin();
+      // A claim is valid only when the same atomic transaction creates a
+      // matching pending profile submission owned by the signed-in user.
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(["utr","createdAt"])
+        && request.resource.data.keys().hasOnly(["uid","submissionId","utr","createdAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.submissionId is string
         && request.resource.data.utr == utrId
         && validProfileUtr(request.resource.data.utr)
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.utr == request.resource.data.utr
+        && getAfter(/databases/$(database)/documents/profileSubmissions/$(request.resource.data.submissionId)).data.status == "pending";
       allow update, delete: if isAdmin();
     }
 
