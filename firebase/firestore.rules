@@ -9,6 +9,7 @@ service cloud.firestore {
     // Payment approval remains required for private biodata/contact access.
     function isApprovedUser() { return signedIn(); }
     function validUtr(v) { return v is string && v.matches("^[A-Za-z0-9]{6,40}$"); }
+    function validProfileUtr(v) { return v is string && v.matches("^[0-9]{12}$"); }
 
     // Legacy profiles may not have a status field. Treat a missing status as active,
     // while still blocking profiles explicitly marked as deleted.
@@ -93,7 +94,7 @@ service cloud.firestore {
         && request.resource.data.city.size() <= 120
         && request.resource.data.photo is string
         && request.resource.data.photo.size() <= 180000
-        && validUtr(request.resource.data.utr)
+        && validProfileUtr(request.resource.data.utr)
         && request.resource.data.amount == 299
         && request.resource.data.status == "pending"
         && request.resource.data.paymentStatus == "pending"
@@ -158,6 +159,18 @@ service cloud.firestore {
 
     match /registrations/{registrationId} { allow read, write: if false; }
     match /utrClaims/{utrId} { allow read, write: if false; }
+
+    // Unique 12-digit UTR claims for new profile submissions. Claim documents contain no user details.
+    match /profileSubmissionUtrClaims/{utrId} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["utr","createdAt"])
+        && request.resource.data.utr == utrId
+        && validProfileUtr(request.resource.data.utr)
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if isAdmin();
+    }
 
     match /paymentUtrClaims/{utrId} {
       allow read: if isAdmin();
