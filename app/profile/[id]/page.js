@@ -33,7 +33,7 @@ export default function Profile(){
   const loadProfile=async()=>{
    try{
     setLoadError("");
-    const s=await getDoc(doc(db,"profiles",id));
+    const s=await getDoc(doc(db,"publicProfiles",id));
     if(!s.exists()||s.data().status==="deleted"){if(alive){setLoading(false);setP(null)}return}
     if(!alive)return;
     setP({id:s.id,...s.data()});
