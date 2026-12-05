@@ -107,8 +107,12 @@ service cloud.firestore {
     // Public cards use this collection only for profile ID, gender, photos and status.
     // Never store private biodata or phone numbers in /profiles.
     match /profiles/{profileId} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
+      // Admin can inspect and clean legacy records. Public users can read only
+      // records that do not contain private owner identifiers.
+      allow read: if isAdmin() || !resource.data.keys().hasAny(["ownerUid","ownerEmail","email","phone","uid"]);
+      allow create, update: if isAdmin()
+        && !request.resource.data.keys().hasAny(["ownerUid","ownerEmail","email","phone","uid"]);
+      allow delete: if isAdmin();
     }
 
     match /profileBiodataPrivate/{profileId} {
@@ -145,13 +149,17 @@ service cloud.firestore {
     match /homePosts/{postId} {
       allow read: if true;
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(["text","image","createdBy","createdAt","status"])
+        && request.resource.data.keys().hasOnly(["text","image","backgroundColor","textColor","createdBy","createdAt","status"])
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 5000
         && (request.resource.data.text.size() > 0
           || (request.resource.data.image is string && request.resource.data.image.size() > 0))
         && (!request.resource.data.keys().hasAny(["image"])
           || (request.resource.data.image is string && request.resource.data.image.size() <= 500000))
+        && (!request.resource.data.keys().hasAny(["backgroundColor"])
+          || (request.resource.data.backgroundColor is string && request.resource.data.backgroundColor.size() <= 40))
+        && (!request.resource.data.keys().hasAny(["textColor"])
+          || (request.resource.data.textColor is string && request.resource.data.textColor.size() <= 40))
         && request.resource.data.createdBy == request.auth.token.email
         && request.resource.data.status == "active";
       allow update, delete: if isAdmin();
@@ -173,8 +181,12 @@ service cloud.firestore {
     }
 
     match /paymentUtrClaims/{utrId} {
-      allow read: if isAdmin();
+      // A user may check a missing claim or their own claim during an atomic
+      // request transaction, but cannot inspect another user's payment details.
+      allow get: if isAdmin() || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
+      allow list: if isAdmin();
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["uid","profileId","type","kind","amount","utr","requestId","createdAt"])
         && request.resource.data.uid == request.auth.uid
         && validUtr(request.resource.data.utr)
         && request.resource.data.utr.lower() == utrId
