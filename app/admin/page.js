@@ -435,7 +435,7 @@ export default function Admin(){
   }
 
   async function editProfileSubmission(x){
-    const fields=[["name","Name"],["age","Age"],["city","City"],["state","State"],["education","Education"],["occupation","Occupation"],["phone","Mobile"],["about","About"]];
+    const fields=[["name","Name"],["age","Age"],["height","Height"],["city","City"],["state","State"],["language","Language"],["religion","Religion"],["community","Community"],["education","Education"],["occupation","Occupation"],["maritalStatus","Marital Status"],["phone","Mobile"],["about","About"]];
     const changes={};
     for(const [key,label] of fields){const value=window.prompt(label+" (Cancel = edit band):",String(x[key]??""));if(value===null)return;changes[key]=key==="age"?(Number(value)||""):value;}
     try{
