@@ -114,19 +114,6 @@ export default function Admin(){
       unsubs.push(onSnapshot(q,s=>{const rows=s.docs.map(d=>({id:d.id,...d.data()})); if(ordered) rows.sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)); setter(rows)},e=>setError(path+" load error: "+e.message)));
     };
     watch("homePosts",setPosts,true);watch("faqItems",setFaqs,true);unsubs.push(onSnapshot(doc(db,"settings","homeTicker"),snap=>setTickerText(snap.exists()?(snap.data().text||""):""),e=>setError("Ticker load error: "+e.message)));watch("profiles",rows=>{
-      // Clean legacy private identifiers from public profile documents.
-      rows.forEach(p=>{
-        if(["ownerUid","ownerEmail","email","phone","uid"].some(key=>Object.prototype.hasOwnProperty.call(p,key))){
-          updateDoc(doc(db,"profiles",p.id),{
-            ownerUid:deleteField(),
-            ownerEmail:deleteField(),
-            email:deleteField(),
-            phone:deleteField(),
-            uid:deleteField()
-          }).catch(e=>console.warn("Could not clean private profile fields:",p.id,e));
-        }
-      });
-watch("profiles",rows=>{
       // Migrate legacy biodata/contact out of public profile cards before stripping it.
       const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","maritalStatus","about","address","income","dob","birthPlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
       rows.forEach(p=>{
