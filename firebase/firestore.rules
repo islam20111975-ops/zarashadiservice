@@ -40,6 +40,15 @@ service cloud.firestore {
       let p = get(/databases/$(database)/documents/profiles/$(profileId)).data;
       return !p.keys().hasAny(["status"]) || p.status != "deleted";
     }
+    
+    // Male biodata is public, but contact details remain in the separate
+    // /profileContact collection and are available only after mobile approval.
+    function isMaleProfile(profileId) {
+      let p = get(/databases/$(database)/documents/profiles/$(profileId)).data;
+      return (p.keys().hasAny(["gender"]) && p.gender is string && p.gender.lower() == "male")
+        || (p.keys().hasAny(["sex"]) && p.sex is string && p.sex.lower() == "male")
+        || (p.keys().hasAny(["profileGender"]) && p.profileGender is string && p.profileGender.lower() == "male");
+    }
 
     function accessLockId(uid, profileId, type) {
       return uid + "_" + profileId + "_" + type;
@@ -151,10 +160,12 @@ service cloud.firestore {
     }
 
     match /profileBiodataPrivate/{profileId} {
-      allow read: if isAdmin() || (isApprovedUser()
-        && profileNotDeleted(profileId)
-        && exists(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId))
-        && get(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId)).data.status == "approved");
+      allow read: if isAdmin()
+        || (profileNotDeleted(profileId) && isMaleProfile(profileId))
+        || (isApprovedUser()
+          && profileNotDeleted(profileId)
+          && exists(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId))
+          && get(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId)).data.status == "approved");
       allow write: if isAdmin();
     }
 
