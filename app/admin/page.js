@@ -374,7 +374,9 @@ watch("profiles",rows=>{
         if(!reqSnap.exists())throw new Error("Recharge request nahi mili.");
         const req=reqSnap.data();
         if(req.status!=="pending")throw new Error("Ye recharge already process ho chuka hai.");
+        if(req.uid!==x.uid)throw new Error("Recharge request user mismatch hai.");
         if(Number(req.amount)!==amount)throw new Error("Recharge request amount mismatch hai.");
+        if(String(req.utr||"")!==String(x.utr||""))throw new Error("Recharge request UTR mismatch hai.");
         if(!["upi","qr"].includes(req.paymentMethod))throw new Error("Recharge payment method invalid hai.");
         if(!req.utr || !req.utrClaimId)throw new Error("Recharge UTR claim missing hai.");
         const claimRef=doc(db,"paymentUtrClaims",req.utrClaimId);
@@ -546,10 +548,11 @@ watch("profiles",rows=>{
         if(!reqSnap.exists())throw new Error("Access request nahi mili.");
         const req=reqSnap.data();
         if(req.status!=="pending")throw new Error("Ye request already process ho chuki hai.");
+        if(req.uid!==x.uid)throw new Error("Access request user mismatch hai.");
         if(req.type!=="biodata" && req.type!=="mobile")throw new Error("Access type invalid hai.");
         const allowedReqAmounts=req.type==="biodata"?[99,100]:[299,500];
         if(!allowedReqAmounts.includes(Number(req.amount)))throw new Error("Access request amount mismatch hai.");
-        if(req.profileId!==x.profileId || req.type!==x.type)throw new Error("Access request data mismatch hai.");
+        if(req.profileId!==x.profileId || req.type!==x.type || Number(req.amount)!==amount)throw new Error("Access request data mismatch hai.");
         if(!["wallet","upi","qr","upi_id_or_qr"].includes(req.paymentMethod))throw new Error("Payment method valid nahi hai.");
         if(req.paymentMethod==="wallet" && req.utr!=="")throw new Error("Wallet request me UTR nahi hona chahiye.");
         if(req.paymentMethod==="wallet" && req.utrClaimId)throw new Error("Wallet request me UTR claim nahi hona chahiye.");
