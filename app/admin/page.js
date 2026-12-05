@@ -509,9 +509,32 @@ export default function Admin(){
   async function deleteProfileSubmission(x){
     if(!window.confirm("Profile ko Delete/Archive karna hai? User dobara form bhar sakega. Purana UTR duplicate-check mein rahega."))return;
     try{
-      if(x.profileId){try{await updateDoc(doc(db,"profiles",x.profileId),{status:"deleted",deletedAt:serverTimestamp(),deletedBy:user.email||"Admin"});}catch(e){}}
-      await updateDoc(doc(db,"profileSubmissions",x.id),{status:"deleted",deletedAt:serverTimestamp(),deletedBy:user.email||"Admin",publicProfile:false,activityHistory:arrayUnion({action:"deleted",by:user.email||"Admin",at:new Date()})});
-      const notice=await notifyCustomer(x.uid,"Zara Nikah Service – Profile Removed","Aapki purani profile request Admin ne remove kar di hai. Aap dobara profile form bhar sakte hain. Naye payment ke liye naya UTR use karein; purana UTR dobara accept nahi hoga.","profile_deleted");
+      const submissionRef=doc(db,"profileSubmissions",x.id);
+      await runTransaction(db,async t=>{
+        const submissionSnap=await t.get(submissionRef);
+        if(!submissionSnap.exists())throw new Error("Profile submission nahi mili.");
+        const submission=submissionSnap.data();
+        if(submission.status==="deleted")throw new Error("Ye profile pehle hi delete/archive ho chuki hai.");
+        let profileRef=null;
+        let profileSnap=null;
+        if(submission.profileId||x.profileId){
+          const profileId=submission.profileId||x.profileId;
+          profileRef=doc(db,"profiles",profileId);
+          profileSnap=await t.get(profileRef);
+        }
+        if(profileRef&&profileSnap?.exists()&&profileSnap.data().status!=="deleted"){
+          // Keep this update within the public-profile rules allowlist.
+          t.update(profileRef,{status:"deleted",updatedAt:serverTimestamp()});
+        }
+        t.update(submissionRef,{
+          status:"deleted",
+          deletedAt:serverTimestamp(),
+          deletedBy:user.email||"Admin",
+          publicProfile:false,
+          activityHistory:arrayUnion({action:"deleted",by:user.email||"Admin",at:new Date()})
+        });
+      });
+      const notice=await notifyCustomer(x.uid,"Zara Nikah Service – Profile Removed","Aapki purani profile request Admin ne remove kar di hai. Aap dobara form bhar sakte hain. Naye payment ke liye naya UTR use karein; purana UTR dobara accept nahi hoga.","profile_deleted");
       setError("Profile delete/archive ho gayi. User ko dobara form bharne ka in-app message "+(notice.saved?"bhej diya":"save nahi ho saka")+". Purana UTR reuse nahi hoga.");
     }catch(e){setError("Delete nahi hua: "+e.message)}
   }
