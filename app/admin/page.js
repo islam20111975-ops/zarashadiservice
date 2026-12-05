@@ -230,7 +230,7 @@ export default function Admin(){
   }
   async function notifyNewProfile(profileId,ownerUid){
     const message="Zara Nikah Service par naya profile "+profileId+" add hua hai. Website par Male/Female Rishte dekhein.";
-    const recipientUids=[...new Set(users.map(x=>x.uid||x.id).filter(uid=>uid&&uid!==ownerUid))];
+    const recipientUids=[...new Set(authUsers.map(x=>x.uid).filter(uid=>uid&&uid!==ownerUid))];
     const savedUids=[];
     let saveFailures=0;
     for(let i=0;i<recipientUids.length;i+=400){
