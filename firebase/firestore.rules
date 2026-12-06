@@ -140,7 +140,7 @@ service cloud.firestore {
     // Profile submissions contain private applicant data and are never public.
     // Applicants may create only their own pending request; only admins can review it.
     match /profileSubmissions/{submissionId} {
-      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           "uid","email","gender","visibility","name","age","height","city","state",
