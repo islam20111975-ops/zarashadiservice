@@ -39,7 +39,7 @@ export default function Profile(){
     if(!s.exists() && user && ["ngogrant454@gmail.com","islam20111975@gmail.com"].includes(user.email?.toLowerCase())){
      s=await getDoc(doc(db,"profiles",id));
     }
-    if(!s.exists()||(s.data().status&&s.data().status!=="active")){if(alive){setLoading(false);setP(null)}return}
+    if(!s.exists()||s.data().status!=="active"||(s.data().expiresAt&&new Date(s.data().expiresAt?.toDate?.()||s.data().expiresAt).getTime()<=Date.now())){if(alive){setLoading(false);setP(null)}return}
     if(!alive)return;
     setP({id:s.id,...s.data()});
    }catch(e){if(alive)setLoadError(e?.message||"Profile load nahi ho saka.");}
