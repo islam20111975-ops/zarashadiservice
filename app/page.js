@@ -138,7 +138,8 @@ export default function Home(){
     return onSnapshot(collection(db,"publicProfiles"),s=>{
       const wanted=String(r).trim().toLowerCase();
       const rows=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>{
-        if(p.status==="deleted")return false;
+        // Only active public cards are listed; pending/hidden/deleted docs stay private.
+        if(p.status&&p.status!=="active")return false;
         if(p.expiresAt && new Date(p.expiresAt?.toDate?.()||p.expiresAt).getTime()<=Date.now())return false;
         const g=getProfileGender(p);
         if(wanted==="male")return ["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"].includes(g);
