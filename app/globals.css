@@ -2767,8 +2767,8 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
 .globalBackButton{
   position:fixed!important;
   top:50%!important;
-  right:18px!important;
-  left:auto!important;
+  left:18px!important;
+  right:auto!important;
   transform:translateY(-50%)!important;
   z-index:10000!important;
   display:inline-flex!important;
@@ -2792,7 +2792,7 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
 .globalBackButton:hover{background:#064e3b;color:#fff}
 .globalBackButton:focus-visible{outline:3px solid #d4af37;outline-offset:3px}
 @media(max-width:600px){
-  .globalBackButton{right:10px!important;min-height:40px;padding:9px 11px;font-size:12px}
+  .globalBackButton{left:10px!important;right:auto!important;min-height:40px;padding:9px 11px;font-size:12px}
 }
 
 
@@ -2800,8 +2800,8 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
 .genderResultsBackButton{
   position:fixed!important;
   top:50%!important;
-  right:18px!important;
-  left:auto!important;
+  left:18px!important;
+  right:auto!important;
   transform:translateY(-50%)!important;
   z-index:10000!important;
   display:inline-flex!important;
@@ -2820,4 +2820,4 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
   box-shadow:0 5px 18px rgba(6,78,59,.22);
 }
 .genderResultsBackButton:hover{background:#064e3b;color:#fff}
-@media(max-width:600px){.genderResultsBackButton{right:10px!important;min-height:40px;padding:9px 11px;font-size:12px}}
+@media(max-width:600px){.genderResultsBackButton{left:10px!important;right:auto!important;min-height:40px;padding:9px 11px;font-size:12px}}
