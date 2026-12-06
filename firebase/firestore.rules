@@ -69,6 +69,26 @@ service cloud.firestore {
         );
     }
 
+    function isFemaleGenderValue(value) {
+      return value is string
+        && value.lower() in ["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"];
+    }
+    function isFemaleProfile(profileId) {
+      return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
+        && (
+          (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["gender"])
+            && isFemaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["sex"])
+            && isFemaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["profileGender"])
+            && isFemaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["category"])
+            && isFemaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.category))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["type"])
+            && isFemaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.type))
+        );
+    }
+
     function accessLockId(uid, profileId, type) {
       return uid + "_" + profileId + "_" + type;
     }
@@ -183,6 +203,7 @@ service cloud.firestore {
         || (profileNotDeleted(profileId) && isMaleProfile(profileId))
         || (isApprovedUser()
           && profileNotDeleted(profileId)
+          && isFemaleProfile(profileId)
           && exists(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId))
           && get(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId)).data.status == "approved");
       allow write: if isAdmin();
