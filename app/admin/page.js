@@ -8,6 +8,13 @@ import {auth,db} from "../../lib/firebase";
 
 const ADMINS=["ngogrant454@gmail.com","islam20111975@gmail.com"];
 
+function normalizeProfileGender(profile){
+  const values=[profile?.gender,profile?.sex,profile?.profileGender,profile?.category,profile?.type].map(v=>String(v??"").trim().toLowerCase()).filter(Boolean);
+  const male=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"];
+  const female=["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"];
+  return values.find(v=>male.includes(v)||female.includes(v))||values[0]||"";
+}
+
 function sanitizeAdminPostHtml(input){
   let value=String(input||"").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");
   // Older posts were saved as Markdown/plain text. Convert common formatting safely.
@@ -134,6 +141,10 @@ export default function Admin(){
         ["gender","sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
           if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)publicCard[key]=p[key];
         });
+        // Store one canonical gender value so homepage filtering and access rules
+        // agree even when older records used sex/category/type or abbreviations.
+        const normalizedGender=normalizeProfileGender(p);
+        if(normalizedGender==="male"||normalizedGender==="female")publicCard.gender=normalizedGender;
         setDoc(doc(db,"publicProfiles",p.id),publicCard).catch(e=>console.warn("Public card sync failed:",p.id,e));
         if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
         const biodata={profileId:p.id};
