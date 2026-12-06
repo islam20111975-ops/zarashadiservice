@@ -95,7 +95,7 @@ export default function Account(){
     if(!user)return;
 
     const unsubSubmission=onSnapshot(
-      query(collection(db,"profileSubmissions"),where("uid","==",user.uid)),
+      query(collection(db,"notifications"),where("uid","==",user.uid),where("type","==","profile_approved")),
       s=>setProfileApproved(s.docs.some(d=>d.data().status==="approved")),
       e=>showMsg("Profile approval status load error: "+(e?.message||"permission error"),"error")
     );
