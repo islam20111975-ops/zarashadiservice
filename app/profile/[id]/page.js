@@ -14,8 +14,11 @@ export default function Profile(){
  const {id}=useParams(),router=useRouter();
  const [p,setP]=useState(null),[privateData,setPrivateData]=useState(null),[user,setUser]=useState(null),[customerInfo,setCustomerInfo]=useState({}),[branding,setBranding]=useState({logo:"",appIcon:""});
  const [loading,setLoading]=useState(true),[unlocked,setUnlocked]=useState(false),[mobile,setMobile]=useState(false),[lightbox,setLightbox]=useState(false),[loadError,setLoadError]=useState(""),[loginError,setLoginError]=useState("");
- const profileGender=String(p?.gender||p?.sex||p?.profileGender||p?.category||p?.type||"").trim().toLowerCase();
- const isMaleProfile=profileGender==="male";
+ const genderValues=[p?.gender,p?.sex,p?.profileGender,p?.category,p?.type].map(v=>String(v??"").trim().toLowerCase()).filter(Boolean);
+ const maleGenderValues=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"];
+ const femaleGenderValues=["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"];
+ const profileGender=genderValues.find(v=>maleGenderValues.includes(v)||femaleGenderValues.includes(v))||genderValues[0]||"";
+ const isMaleProfile=maleGenderValues.includes(profileGender);
 
  useEffect(()=>onAuthStateChanged(auth,setUser),[]);
  useEffect(()=>{
