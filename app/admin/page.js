@@ -132,32 +132,54 @@ export default function Admin(){
       const q=collection(db,path);
       unsubs.push(onSnapshot(q,s=>{const rows=s.docs.map(d=>({id:d.id,...d.data()})); if(ordered) rows.sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)); setter(rows)},e=>setError(path+" load error: "+e.message)));
     };
-    watch("homePosts",setPosts,true);watch("faqItems",setFaqs,true);unsubs.push(onSnapshot(doc(db,"settings","homeTicker"),snap=>setTickerText(snap.exists()?(snap.data().text||""):""),e=>setError("Ticker load error: "+e.message)));watch("profiles",rows=>{
-      // Migrate legacy biodata/contact out of public profile cards before stripping it.
+    watch("homePosts",setPosts,true);watch("faqItems",setFaqs,true);unsubs.push(onSnapshot(doc(db,"settings","homeTicker"),snap=>setTickerText(snap.exists()?(snap.data().text||""):""),e=>setError("Ticker load error: "+e.message)));watch("profiles",async rows=>{
+      // Recover legacy gender from the approved submission before mirroring cards.
+      // Never guess a profile's gender and never publish private applicant fields.
       const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","company","maritalStatus","about","address","income","dob","birthPlace","district","nativePlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
-      rows.forEach(p=>{
-        // Publish only safe card fields; private biodata and contact details stay protected.
-        const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
-        ["gender","sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
-          if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)publicCard[key]=p[key];
+      try{
+        const submissionsSnap=await getDocs(collection(db,"profileSubmissions"));
+        const submissionByProfile=new Map();
+        submissionsSnap.docs.forEach(d=>{
+          const x=d.data()||{};
+          if(x.profileId&&x.status==="approved")submissionByProfile.set(String(x.profileId),x);
         });
-        // Store one canonical gender value so homepage filtering and access rules
-        // agree even when older records used sex/category/type or abbreviations.
-        const normalizedGender=normalizeProfileGender(p);
-        if(normalizedGender==="male"||normalizedGender==="female")publicCard.gender=normalizedGender;
-        setDoc(doc(db,"publicProfiles",p.id),publicCard).catch(e=>console.warn("Public card sync failed:",p.id,e));
-        if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
-        const biodata={profileId:p.id};
-        privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)biodata[key]=p[key];});
-        if(Object.prototype.hasOwnProperty.call(biodata,"community")){biodata.caste=biodata.community;delete biodata.community;}
-        if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
-        const batch=writeBatch(db);
-        batch.set(doc(db,"profileBiodataPrivate",p.id),{...biodata,migratedAt:serverTimestamp()},{merge:true});
-        if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\D/g,""),migratedAt:serverTimestamp()},{merge:true});
-        const remove={};privateKeys.forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key))remove[key]=deleteField();});
-        batch.update(doc(db,"profiles",p.id),remove);
-        batch.commit().catch(e=>console.warn("Could not migrate legacy private profile data:",p.id,e));
-      });
+        for(const original of rows){
+          const p={...original};
+          const submission=submissionByProfile.get(String(p.id));
+          let gender=normalizeProfileGender(p);
+          if(!["male","female"].includes(gender)&&submission)gender=normalizeProfileGender(submission);
+          if(["male","female"].includes(gender)){
+            p.gender=gender;
+            if(normalizeProfileGender(original)!==gender){
+              await setDoc(doc(db,"profiles",p.id),{gender,updatedAt:serverTimestamp()},{merge:true});
+            }
+            await setDoc(doc(db,"profileBiodataPrivate",p.id),{profileId:p.id,gender,updatedAt:serverTimestamp()},{merge:true});
+          }
+          const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
+          ["photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
+            if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)publicCard[key]=p[key];
+          });
+          if(["male","female"].includes(gender))publicCard.gender=gender;
+          else {
+            const existing=await getDoc(doc(db,"publicProfiles",p.id));
+            const existingGender=existing.exists()?normalizeProfileGender(existing.data()):"";
+            if(["male","female"].includes(existingGender))publicCard.gender=existingGender;
+          }
+          await setDoc(doc(db,"publicProfiles",p.id),publicCard,{merge:true});
+          if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(original,key)))continue;
+          const biodata={profileId:p.id};
+          privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{if(Object.prototype.hasOwnProperty.call(original,key)&&original[key]!==undefined)biodata[key]=original[key];});
+          if(["male","female"].includes(gender))biodata.gender=gender;
+          if(Object.prototype.hasOwnProperty.call(biodata,"community")){biodata.caste=biodata.community;delete biodata.community;}
+          if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
+          const batch=writeBatch(db);
+          batch.set(doc(db,"profileBiodataPrivate",p.id),{...biodata,migratedAt:serverTimestamp()},{merge:true});
+          if(original.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(original.phone).replace(/\D/g,""),migratedAt:serverTimestamp()},{merge:true});
+          const remove={};privateKeys.forEach(key=>{if(Object.prototype.hasOwnProperty.call(original,key))remove[key]=deleteField();});
+          batch.update(doc(db,"profiles",p.id),remove);
+          await batch.commit();
+        }
+      }catch(e){setError("Profile sync/migration error: "+(e?.message||"Unknown error"));}
       setProfiles(rows);
       syncSliderImages(rows);
       const profileIds=rows.filter(p=>p.status!=="deleted"&&((Array.isArray(p.photos)&&p.photos[0])||p.photo)).sort((x,y)=>x.id.localeCompare(y.id)).map(p=>p.id);
