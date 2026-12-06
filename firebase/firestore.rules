@@ -46,18 +46,23 @@ service cloud.firestore {
     }
 
     // Male biodata is public; contact details stay protected separately.
+    function isMaleGenderValue(value) {
+      return value is string
+        && value.lower() in ["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"];
+    }
     function isMaleProfile(profileId) {
       return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
         && (
           (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["gender"])
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender is string
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender.lower() == "male")
+            && isMaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender))
           || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["sex"])
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex is string
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex.lower() == "male")
+            && isMaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex))
           || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["profileGender"])
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender is string
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender.lower() == "male")
+            && isMaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["category"])
+            && isMaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.category))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["type"])
+            && isMaleGenderValue(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.type))
         );
     }
 
