@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {Suspense} from "react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {GoogleAuthProvider,onAuthStateChanged,signInWithPopup,signInWithRedirect} from "firebase/auth";
@@ -61,14 +61,32 @@ function BiodataAdminPage(){
   const [user,setUser]=useState(undefined),[profiles,setProfiles]=useState([]),[submissions,setSubmissions]=useState([]),[form,setForm]=useState(empty);
   const [files,setFiles]=useState([]),[preview,setPreview]=useState([]),[search,setSearch]=useState("");
   const [saving,setSaving]=useState(false),[syncing,setSyncing]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[adminView,setAdminView]=useState(null),[viewLoading,setViewLoading]=useState(false),[activeSection,setActiveSection]=useState("list");
+  const [profilesLoaded,setProfilesLoaded]=useState(false),[submissionsLoaded,setSubmissionsLoaded]=useState(false);
+  const autoSyncStarted=useRef(false);
 
   useEffect(()=>onAuthStateChanged(auth,setUser),[]);
   useEffect(()=>{
     if(!ADMINS.includes(user?.email?.toLowerCase()))return;
-    const unsubProfiles=onSnapshot(collection(db,"profiles"),s=>setProfiles(s.docs.map(d=>({id:d.id,...d.data()}))),e=>setError("Profiles load error: "+e.message));
-    const unsubSubmissions=onSnapshot(collection(db,"profileSubmissions"),s=>setSubmissions(s.docs.map(d=>({id:d.id,...d.data()}))),e=>setError("Profile submissions load error: "+e.message));
+    setProfilesLoaded(false);setSubmissionsLoaded(false);setProfiles([]);setSubmissions([]);
+    const unsubProfiles=onSnapshot(collection(db,"profiles"),s=>{
+      setProfiles(s.docs.map(d=>({id:d.id,...d.data()})));
+      setProfilesLoaded(true);
+    },e=>{setProfilesLoaded(true);setError("Profiles load error: "+e.message)});
+    const unsubSubmissions=onSnapshot(collection(db,"profileSubmissions"),s=>{
+      setSubmissions(s.docs.map(d=>({id:d.id,...d.data()})));
+      setSubmissionsLoaded(true);
+    },e=>{setSubmissionsLoaded(true);setError("Profile submissions load error: "+e.message)});
     return()=>{unsubProfiles();unsubSubmissions()};
   },[user]);
+
+  // Free browser-side auto-sync: run once after both admin collections have loaded.
+  // Do not run on an empty/failed profiles snapshot, and do not loop on listener updates.
+  useEffect(()=>{
+    if(!ADMINS.includes(user?.email?.toLowerCase()))return;
+    if(!profilesLoaded||!submissionsLoaded||profiles.length===0||autoSyncStarted.current)return;
+    autoSyncStarted.current=true;
+    syncPublicProfiles();
+  },[user,profilesLoaded,submissionsLoaded,profiles.length]);
 
 
   useEffect(()=>{
@@ -453,7 +471,7 @@ function BiodataAdminPage(){
     <button type="button" className="primaryAction" style={{width:"100%",margin:"12px 0",minHeight:50}} onClick={syncPublicProfiles} disabled={saving||syncing}>{syncing?"⏳ Profiles sync ho rahe hain...":"🔄 Sync All Active Profiles to Website"}</button>
     <div className="cardButtons" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,margin:"18px 0"}}>
       <button type="button" onClick={()=>{setActiveSection("new");setError("");setSuccess("");}} aria-pressed={activeSection==="new"} style={{minHeight:54,fontWeight:900,border:activeSection==="new"?"2px solid #b58a35":"1px solid #ddd",background:activeSection==="new"?"#eaf6ef":"#fff",color:"#145b3c",borderRadius:14}}>➕ New Biodata</button>
-      <button type="button" onClick={()=>{setActiveSection("list");setError("");setSuccess("");router.replace("/admin/biodata");}} aria-pressed={activeSection==="list"} style={{minHeight:54,fontWeight:900,border:activeSection==="list"?"2px solid #b58a35":"1px solid #ddd",background:activeSection==="list"?"#eaf6ef":"#fff",color:"#145b3c",borderRadius:14}}>📋 All Biodata ({profiles.length})</button>
+      <button type="button" onClick={()=>{setActiveSection("list");setError("");setSuccess("");router.replace("/admin/biodata");}} aria-pressed={activeSection==="list"} style={{minHeight:54,fontWeight:900,border:activeSection==="list"?"2px solid #b58a35":"1px solid #ddd",background:activeSection==="list"?"#eaf6ef":"#fff",color:"#145b3c",borderRadius:14}}>📋 All Biodata ({profilesLoaded?profiles.length:"..."})</button>
     </div>
     {activeSection==="new"&&<form className="adminBox biodataForm" onSubmit={save}>
       <div className="boxTitle"><div><span className="eyebrow">SEPARATE BIODATA</span><h3>{form.id?"✏️ Edit Biodata":"➕ New Biodata"}</h3></div>{form.id&&<button type="button" className="backAction" style={{width:"auto",marginTop:0}} onClick={resetForm}>+ New</button>}</div>
@@ -520,7 +538,7 @@ function BiodataAdminPage(){
     {activeSection==="list"&&<div className="adminList">
       <div className="listHead"><div><h3>📋 All Biodata</h3><small>Har card ek alag Profile ID hai.</small></div><span>{filtered.length}</span></div>
       <input className="adminInput" placeholder="🔎 Profile ID / Name / Gender search..." value={search} onChange={e=>setSearch(e.target.value)}/>
-      {filtered.length===0?<div className="empty">Koi Biodata nahi mila.</div>:filtered.map(p=>{
+      {!profilesLoaded?<div className="empty">⏳ Firestore se Biodata load ho raha hai...</div>:filtered.length===0?<div className="empty">Firestore profiles collection mein koi record nahi mila. Agar pehle 80 records the, upar Profiles load error dekhein aur Firebase project/login verify karein.</div>:filtered.map(p=>{
         const photos=p.photos?.length?p.photos:[p.photo].filter(Boolean);
         return <div className="userAdminCard" key={p.id}>
           <div className="rowProfile">{photos[0]?<img src={photos[0]} alt=""/>:<div className="rowPlaceholder">📷</div>}<div><b>{p.id}</b>{normalizeGender(p.gender)?<small>{normalizeGender(p.gender)==="female"?"Female":"Male"}</small>:<small style={{color:"#b42318",fontWeight:800}}>⚠️ Gender missing — Edit karein</small>}<small>{p.status==="deleted"?"⚠️ Hidden":"✓ Active"}</small></div></div>
