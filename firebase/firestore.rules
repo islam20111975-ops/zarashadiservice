@@ -57,11 +57,16 @@ service cloud.firestore {
     function isMaleProfile(profileId) {
       return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
         && (
-          isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender)
-          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex)
-          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender)
-          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.category)
-          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.type)
+          (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["gender"])
+            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["sex"])
+            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["profileGender"])
+            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["category"])
+            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.category))
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["type"])
+            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.type))
         );
     }
 
