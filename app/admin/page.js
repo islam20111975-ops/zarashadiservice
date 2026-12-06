@@ -132,14 +132,18 @@ export default function Admin(){
       const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","company","maritalStatus","about","address","income","dob","birthPlace","district","nativePlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
       rows.forEach(p=>{
         (async()=>{
-          let gender=String(p.gender||p.sex||p.profileGender||p.category||p.type||"").trim().toLowerCase();
-          const validGender=["male","female"].includes(gender);
-          if(!validGender){
+          const maleValues=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"];
+          const femaleValues=["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"];
+          const normalizeGender=value=>{
+            const raw=String(value||"").trim().toLowerCase();
+            return maleValues.includes(raw)?"male":femaleValues.includes(raw)?"female":"";
+          };
+          let gender=normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type);
+          if(!gender){
             const privateSnap=await getDoc(doc(db,"profileBiodataPrivate",p.id));
             if(privateSnap.exists()){
               const privateData=privateSnap.data()||{};
-              const privateGender=String(privateData.gender||privateData.sex||privateData.profileGender||privateData.category||privateData.type||"").trim().toLowerCase();
-              if(["male","female"].includes(privateGender))gender=privateGender;
+              gender=normalizeGender(privateData.gender||privateData.sex||privateData.profileGender||privateData.category||privateData.type);
             }
           }
           const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
