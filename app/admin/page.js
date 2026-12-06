@@ -165,7 +165,7 @@ export default function Admin(){
           if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
           const batch=writeBatch(db);
           batch.set(doc(db,"profileBiodataPrivate",p.id),{...biodata,migratedAt:serverTimestamp()},{merge:true});
-          if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\\D/g,""),migratedAt:serverTimestamp()},{merge:true});
+          if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\D/g,""),migratedAt:serverTimestamp()},{merge:true});
           const remove={};privateKeys.forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key))remove[key]=deleteField();});
           batch.update(doc(db,"profiles",p.id),remove);
           await batch.commit();
