@@ -16,6 +16,7 @@ export default function Profile(){
  const [loading,setLoading]=useState(true),[unlocked,setUnlocked]=useState(false),[mobile,setMobile]=useState(false),[lightbox,setLightbox]=useState(false),[loadError,setLoadError]=useState(""),[loginError,setLoginError]=useState("");
  const profileGender=String(p?.gender||p?.sex||p?.profileGender||p?.category||p?.type||"").trim().toLowerCase();
  const isMaleProfile=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"].includes(profileGender);
+ const isFemaleProfile=["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"].includes(profileGender);
 
  useEffect(()=>onAuthStateChanged(auth,setUser),[]);
  useEffect(()=>{
@@ -62,6 +63,10 @@ export default function Profile(){
   };
   const loadAccess=async()=>{
    try{
+    if(!isMaleProfile&&!isFemaleProfile){
+     setUnlocked(false);setMobile(false);setPrivateData(null);
+     return;
+    }
     if(isMaleProfile){
      // Male biodata is public; only the WhatsApp contact action stays paid.
      setUnlocked(true);
@@ -135,7 +140,7 @@ export default function Profile(){
     <span className="profileId">{id}</span>
     <h1>{unlocked&&biodataAvailable?(d.name||"Biodata"):"Marriage Profile"}</h1>
 
-    {!(isMaleProfile||unlocked)?<><p className="detailLead">Complete biodata ke liye ₹99 payment required hai.</p><div className="notice">Pay ₹99 to view the complete biodata</div><button className="primaryAction" onClick={()=>user?router.push("/payment?profile="+encodeURIComponent(id)+"&type=biodata"):login()}>₹99 Biodata Unlock →</button></>:
+    {!isMaleProfile&&!isFemaleProfile?<div className="notice">⚠️ Is profile ka Male/Female gender record abhi confirm nahi hai. Admin se record update hone ke baad profile details available hongi.</div>:!(isMaleProfile||unlocked)?<><p className="detailLead">Complete biodata ke liye ₹99 payment required hai.</p><div className="notice">Pay ₹99 to view the complete biodata</div><button className="primaryAction" onClick={()=>user?router.push("/payment?profile="+encodeURIComponent(id)+"&type=biodata"):login()}>₹99 Biodata Unlock →</button></>:
     <div className="biodataBox">
       {biodataAvailable&&<div className="biodataTitle">💍 Complete Biodata</div>}
 
