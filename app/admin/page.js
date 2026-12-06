@@ -126,35 +126,50 @@ export default function Admin(){
       unsubs.push(onSnapshot(q,s=>{const rows=s.docs.map(d=>({id:d.id,...d.data()})); if(ordered) rows.sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)); setter(rows)},e=>setError(path+" load error: "+e.message)));
     };
     watch("homePosts",setPosts,true);watch("faqItems",setFaqs,true);unsubs.push(onSnapshot(doc(db,"settings","homeTicker"),snap=>setTickerText(snap.exists()?(snap.data().text||""):""),e=>setError("Ticker load error: "+e.message)));watch("profiles",rows=>{
-      // Migrate legacy biodata/contact out of public profile cards before stripping it.
+      // Rebuild safe public cards from legacy profiles. If the legacy card has
+      // no gender, recover it only from the matching private biodata document;
+      // never guess a person's gender from their name/photo.
       const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","company","maritalStatus","about","address","income","dob","birthPlace","district","nativePlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
       rows.forEach(p=>{
-        // Publish only safe card fields; private biodata and contact details stay protected.
-        const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
-        ["gender","sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
-          if(!Object.prototype.hasOwnProperty.call(p,key)||p[key]===undefined||p[key]===null)return;
-          if(typeof p[key]==="string"&&!p[key].trim())return;
-          if(Array.isArray(p[key])&&!p[key].length)return;
-          publicCard[key]=p[key];
-        });
-        // Merge only non-empty allowlisted fields so incomplete legacy /profiles
-        // records cannot erase a previously valid public card (especially gender/photo).
-        setDoc(doc(db,"publicProfiles",p.id),publicCard,{merge:true}).catch(e=>console.warn("Public card sync failed:",p.id,e));
-        if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
-        const biodata={profileId:p.id};
-        privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{
-          if(!Object.prototype.hasOwnProperty.call(p,key)||p[key]===undefined||p[key]===null)return;
-          if(typeof p[key]==="string"&&!p[key].trim())return;
-          biodata[key]=p[key];
-        });
-        if(Object.prototype.hasOwnProperty.call(biodata,"community")){biodata.caste=biodata.community;delete biodata.community;}
-        if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
-        const batch=writeBatch(db);
-        batch.set(doc(db,"profileBiodataPrivate",p.id),{...biodata,migratedAt:serverTimestamp()},{merge:true});
-        if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\D/g,""),migratedAt:serverTimestamp()},{merge:true});
-        const remove={};privateKeys.forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key))remove[key]=deleteField();});
-        batch.update(doc(db,"profiles",p.id),remove);
-        batch.commit().catch(e=>console.warn("Could not migrate legacy private profile data:",p.id,e));
+        (async()=>{
+          let gender=String(p.gender||p.sex||p.profileGender||p.category||p.type||"").trim().toLowerCase();
+          const validGender=["male","female"].includes(gender);
+          if(!validGender){
+            const privateSnap=await getDoc(doc(db,"profileBiodataPrivate",p.id));
+            if(privateSnap.exists()){
+              const privateData=privateSnap.data()||{};
+              const privateGender=String(privateData.gender||privateData.sex||privateData.profileGender||privateData.category||privateData.type||"").trim().toLowerCase();
+              if(["male","female"].includes(privateGender))gender=privateGender;
+            }
+          }
+          const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
+          ["sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
+            if(!Object.prototype.hasOwnProperty.call(p,key)||p[key]===undefined||p[key]===null)return;
+            if(typeof p[key]==="string"&&!p[key].trim())return;
+            if(Array.isArray(p[key])&&!p[key].length)return;
+            publicCard[key]=p[key];
+          });
+          if(["male","female"].includes(gender))publicCard.gender=gender;
+          // Merge only non-empty safe fields; do not erase an existing valid
+          // gender/photo when an older legacy record is incomplete.
+          await setDoc(doc(db,"publicProfiles",p.id),publicCard,{merge:true});
+          if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
+          const biodata={profileId:p.id};
+          privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{
+            if(!Object.prototype.hasOwnProperty.call(p,key)||p[key]===undefined||p[key]===null)return;
+            if(typeof p[key]==="string"&&!p[key].trim())return;
+            biodata[key]=p[key];
+          });
+          if(!biodata.gender&&["male","female"].includes(gender))biodata.gender=gender;
+          if(Object.prototype.hasOwnProperty.call(biodata,"community")){biodata.caste=biodata.community;delete biodata.community;}
+          if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
+          const batch=writeBatch(db);
+          batch.set(doc(db,"profileBiodataPrivate",p.id),{...biodata,migratedAt:serverTimestamp()},{merge:true});
+          if(p.phone)batch.set(doc(db,"profileContact",p.id),{profileId:p.id,phone:String(p.phone).replace(/\\D/g,""),migratedAt:serverTimestamp()},{merge:true});
+          const remove={};privateKeys.forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key))remove[key]=deleteField();});
+          batch.update(doc(db,"profiles",p.id),remove);
+          await batch.commit();
+        })().catch(e=>console.warn("Legacy profile sync failed:",p.id,e));
       });
       setProfiles(rows);
       syncSliderImages(rows);
