@@ -45,28 +45,19 @@ service cloud.firestore {
         );
     }
 
-    function isMaleGender(value) {
-      return value is string && value.lower() in [
-        "male","m","man","boy","groom","male rishte","male profile",
-        "पुरुष","लड़का","लड़का","ladka","वर"
-      ];
-    }
-
     // Male biodata is public; contact details stay protected separately.
-    // Accept legacy gender labels from older profile records as well.
     function isMaleProfile(profileId) {
       return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
         && (
           (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["gender"])
-            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender))
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender is string
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender.lower() == "male")
           || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["sex"])
-            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex))
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex is string
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex.lower() == "male")
           || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["profileGender"])
-            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender))
-          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["category"])
-            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.category))
-          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["type"])
-            && isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.type))
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender is string
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender.lower() == "male")
         );
     }
 
@@ -181,11 +172,8 @@ service cloud.firestore {
     }
 
     match /profileBiodataPrivate/{profileId} {
-      // The private biodata document itself is the source of truth for gender.
-      // This avoids denying a Male biodata read just because the public mirror
-      // has an older/missing gender field. A deleted public profile stays hidden.
       allow read: if isAdmin()
-        || (isMaleProfile(profileId) && profileNotDeleted(profileId))
+        || (profileNotDeleted(profileId) && isMaleProfile(profileId))
         || (isApprovedUser()
           && profileNotDeleted(profileId)
           && exists(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId))
