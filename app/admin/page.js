@@ -132,12 +132,21 @@ export default function Admin(){
         // Publish only safe card fields; private biodata and contact details stay protected.
         const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
         ["gender","sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
-          if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)publicCard[key]=p[key];
+          if(!Object.prototype.hasOwnProperty.call(p,key)||p[key]===undefined||p[key]===null)return;
+          if(typeof p[key]==="string"&&!p[key].trim())return;
+          if(Array.isArray(p[key])&&!p[key].length)return;
+          publicCard[key]=p[key];
         });
-        setDoc(doc(db,"publicProfiles",p.id),publicCard).catch(e=>console.warn("Public card sync failed:",p.id,e));
+        // Merge only non-empty allowlisted fields so incomplete legacy /profiles
+        // records cannot erase a previously valid public card (especially gender/photo).
+        setDoc(doc(db,"publicProfiles",p.id),publicCard,{merge:true}).catch(e=>console.warn("Public card sync failed:",p.id,e));
         if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
         const biodata={profileId:p.id};
-        privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)biodata[key]=p[key];});
+        privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{
+          if(!Object.prototype.hasOwnProperty.call(p,key)||p[key]===undefined||p[key]===null)return;
+          if(typeof p[key]==="string"&&!p[key].trim())return;
+          biodata[key]=p[key];
+        });
         if(Object.prototype.hasOwnProperty.call(biodata,"community")){biodata.caste=biodata.community;delete biodata.community;}
         if(Object.prototype.hasOwnProperty.call(biodata,"about")){biodata.description=biodata.about;delete biodata.about;}
         const batch=writeBatch(db);
@@ -460,8 +469,10 @@ export default function Admin(){
         const biodataRef=doc(db,"profileBiodataPrivate",profileId);
         const contactRef=doc(db,"profileContact",profileId);
         const expiresAt=new Date(now+90*24*60*60*1000);
+        const approvedGender=String(x.gender||"").trim().toLowerCase();
+        if(approvedGender!=="male"&&approvedGender!=="female")throw new Error("Profile ka gender Male ya Female select nahi hai. Pehle submission data sahi karein.");
         const privateBiodata={
-          profileId,gender:x.gender||"female",name:x.name||"",age:Number(x.age)||"",
+          profileId,gender:approvedGender,name:x.name||"",age:Number(x.age)||"",
           height:x.height||"",city:x.city||"",state:x.state||"",language:x.language||"",
           religion:x.religion||"Muslim",caste:x.community||"",education:x.education||"",
           occupation:x.occupation||"",maritalStatus:x.maritalStatus||"",description:x.about||"",
@@ -473,8 +484,8 @@ export default function Admin(){
           const [submissionSnap,profileSnap]=await Promise.all([t.get(subRef),t.get(profileRef)]);
           if(!submissionSnap.exists()||submissionSnap.data().status!=="pending")throw new Error("Request already process ho chuki hai.");
           if(profileSnap.exists())throw new Error("Profile ID "+profileId+" pehle se maujood hai. List refresh karke dobara Approve karein.");
-          t.set(profileRef,{profileId,gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
-          t.set(doc(db,"publicProfiles",profileId),{profileId,gender:x.gender||"female",photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
+          t.set(profileRef,{profileId,gender:approvedGender,photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
+          t.set(doc(db,"publicProfiles",profileId),{profileId,gender:approvedGender,photo:x.photo||"",photos:x.photo?[x.photo]:[],status:"active",verified:true,createdAt:serverTimestamp(),approvedAt:serverTimestamp(),expiresAt});
           t.set(biodataRef,privateBiodata,{merge:true});
           t.set(contactRef,{profileId,phone:String(x.phone||"").replace(/\D/g,""),updatedAt:serverTimestamp()},{merge:true});
           t.update(subRef,{status:"approved",paymentStatus:"received",visibility:"public",profileId,approvedAt:serverTimestamp(),expiresAt,approvedBy:user.email,publicProfile:true,activityHistory:arrayUnion({action:"approved",by:user.email||"Admin",at:new Date()})});
