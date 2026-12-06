@@ -83,7 +83,7 @@ function BiodataAdminPage(){
       });
       for(const p of profiles){
         if(cancelled) return;
-        if(p.status==="deleted"||normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type))continue;
+        if(p.status!=="active"||p.visibility==="admin"||p.publicProfile===false||normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type))continue;
         let gender="";
         try{
           const privateSnap=await getDoc(doc(db,"profileBiodataPrivate",p.id));
