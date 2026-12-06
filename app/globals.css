@@ -2763,37 +2763,61 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
 }
 
 
-/* Small reusable back button shown across inner pages */
+/* Floating Back button: right side, vertically centered on every inner page */
 .globalBackButton{
-  position:fixed;
-  top:82px;
-  left:12px;
-  z-index:999;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:5px;
-  min-height:32px;
-  padding:5px 10px;
+  position:fixed!important;
+  top:50%!important;
+  right:18px!important;
+  left:auto!important;
+  transform:translateY(-50%)!important;
+  z-index:10000!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:6px;
+  min-height:44px;
+  padding:10px 13px;
   border:1px solid #d8c49a;
   border-radius:999px;
-  background:rgba(255,255,255,.96);
+  background:rgba(255,253,246,.97);
   color:#064e3b;
-  font-size:12px;
-  font-weight:800;
+  font-size:13px;
+  font-weight:900;
   line-height:1;
   cursor:pointer;
-  box-shadow:0 3px 12px rgba(6,78,59,.14);
+  box-shadow:0 5px 18px rgba(6,78,59,.22);
   backdrop-filter:blur(8px);
 }
-.globalBackButton span:first-child{font-size:17px;line-height:10px}
+.globalBackButton span:first-child{font-size:20px;line-height:1}
 .globalBackButton:hover{background:#064e3b;color:#fff}
 .globalBackButton:focus-visible{outline:3px solid #d4af37;outline-offset:3px}
 @media(max-width:600px){
-  .globalBackButton{top:76px;left:9px;min-height:30px;padding:4px 9px;font-size:11px}
+  .globalBackButton{right:10px!important;min-height:40px;padding:9px 11px;font-size:12px}
 }
 
 
-/* Back button for Male/Female profile results shown on the homepage */
-.genderResultsBackButton{display:inline-flex;align-items:center;gap:5px;margin:4px 0 12px;padding:6px 11px;min-height:32px;border:1px solid #d8c49a;border-radius:999px;background:#fffdf6;color:#14583f;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 3px 10px rgba(6,78,59,.10)}
-.genderResultsBackButton:hover{background:#14583f;color:#fffdf6}
+/* Floating Back button for Male/Female results on the homepage */
+.genderResultsBackButton{
+  position:fixed!important;
+  top:50%!important;
+  right:18px!important;
+  left:auto!important;
+  transform:translateY(-50%)!important;
+  z-index:10000!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:6px;
+  min-height:44px;
+  padding:10px 13px;
+  border:1px solid #d8c49a;
+  border-radius:999px;
+  background:rgba(255,253,246,.97);
+  color:#064e3b;
+  font-size:13px;
+  font-weight:900;
+  cursor:pointer;
+  box-shadow:0 5px 18px rgba(6,78,59,.22);
+}
+.genderResultsBackButton:hover{background:#064e3b;color:#fff}
+@media(max-width:600px){.genderResultsBackButton{right:10px!important;min-height:40px;padding:9px 11px;font-size:12px}}
