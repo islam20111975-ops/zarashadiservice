@@ -53,6 +53,7 @@ export default function Account(){
   const [wallet,setWallet]=useState(0);
   const [tx,setTx]=useState([]);
   const [requests,setRequests]=useState([]);
+  const [profileApproved,setProfileApproved]=useState(false);
   const [file,setFile]=useState(null);
   const [preview,setPreview]=useState("");
   const [msg,setMsg]=useState("");
@@ -93,6 +94,12 @@ export default function Account(){
   useEffect(()=>{
     if(!user)return;
 
+    const unsubSubmission=onSnapshot(
+      query(collection(db,"profileSubmissions"),where("uid","==",user.uid)),
+      s=>setProfileApproved(s.docs.some(d=>d.data().status==="approved")),
+      e=>showMsg("Profile approval status load error: "+(e?.message||"permission error"),"error")
+    );
+
     const unsubTx=onSnapshot(
       query(collection(db,"walletTransactions"),where("uid","==",user.uid)),
       s=>setTx(
@@ -119,7 +126,7 @@ export default function Account(){
       e=>showMsg("Wallet load error: "+(e?.message||"permission error"),"error")
     );
 
-    return()=>{unsubTx();unsubReq();unsubUser()};
+    return()=>{unsubSubmission();unsubTx();unsubReq();unsubUser()};
   },[user]);
 
   useEffect(()=>{
@@ -262,6 +269,8 @@ export default function Account(){
             :<span style={{fontSize:55,lineHeight:"120px"}}>👤</span>}
         </div>
       </div>
+
+      {profileApproved&&<div style={{margin:"14px auto 18px",textAlign:"center"}}><button type="button" className="primaryAction" onClick={()=>{window.location.href="https://zarashadiservice.vercel.app/contact"}}>📞 Contact Zara Nikah</button></div>}
 
       {msg&&msgType==="success"&&<div className="successBox" style={{marginBottom:14,textAlign:"center"}}>{msg}</div>}\n\n      {editing&&(<form className="paymentForm accountProfileForm" onSubmit={save}>
         <div className="accountSectionTitle">👤 अपनी जानकारी</div>
