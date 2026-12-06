@@ -45,19 +45,23 @@ service cloud.firestore {
         );
     }
 
+    function isMaleGender(value) {
+      return value is string && value.lower() in [
+        "male","m","man","boy","groom","male rishte","male profile",
+        "पुरुष","लड़का","लड़का","ladka","वर"
+      ];
+    }
+
     // Male biodata is public; contact details stay protected separately.
+    // Accept legacy gender labels from older profile records as well.
     function isMaleProfile(profileId) {
       return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
         && (
-          (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["gender"])
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender is string
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender.lower() == "male")
-          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["sex"])
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex is string
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex.lower() == "male")
-          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["profileGender"])
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender is string
-            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender.lower() == "male")
+          isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender)
+          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex)
+          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender)
+          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.category)
+          || isMaleGender(get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.type)
         );
     }
 
