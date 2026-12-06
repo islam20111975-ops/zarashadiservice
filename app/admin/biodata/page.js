@@ -136,16 +136,12 @@ function BiodataAdminPage(){
         if(photos.length)card.photos=photos;
         ["verified","createdAt","approvedAt","expiresAt"].forEach(k=>{if(p[k]!==undefined&&p[k]!==null)card[k]=p[k]});
         try{
-          await setDoc(doc(db,"publicProfiles",id),card,{merge:true});
-          if(!normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type)){
-            await setDoc(doc(db,"profiles",id),{gender,updatedAt:serverTimestamp()},{merge:true});
-            if(Object.keys(privateData).length){
-              await setDoc(doc(db,"profileBiodataPrivate",id),{gender,updatedAt:serverTimestamp()},{merge:true});
-            }
-          }
+          // Replace the public mirror with the strict safe-field allowlist.
+          // Merge could retain legacy/private keys and make Firestore Rules reject this write.
+          await setDoc(doc(db,"publicProfiles",id),card);
           synced++;
         }catch(e){
-          failed++;failures.push(id+": "+(e.message||"Firestore write error"));
+          failed++;failures.push(id+": publicProfiles write - "+(e.message||"Firestore write error"));
         }
       };
       // Process a small group in parallel to avoid a long one-by-one wait.
