@@ -4,10 +4,16 @@ import {useEffect,useState} from "react";
 import {Suspense} from "react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {GoogleAuthProvider,onAuthStateChanged,signInWithPopup,signInWithRedirect} from "firebase/auth";
-import {collection,doc,getDoc,onSnapshot,setDoc,serverTimestamp,writeBatch,addDoc,getDocs} from "firebase/firestore";
+import {collection,doc,getDoc,getDocs,onSnapshot,setDoc,serverTimestamp,writeBatch,addDoc} from "firebase/firestore";
 import {auth,db} from "../../../lib/firebase";
 
 const ADMINS=["ngogrant454@gmail.com","islam20111975@gmail.com"];
+function normalizeGender(value){
+  const raw=String(value||"").trim().toLowerCase();
+  if(["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"].includes(raw))return "male";
+  if(["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"].includes(raw))return "female";
+  return "";
+}
 const empty={id:"",gender:"",name:"",address:"",phone:"",age:"",income:"",description:"",
  maritalStatus:"",height:"",dob:"",birthPlace:"",education:"",occupation:"",company:"",city:"",district:"",state:"",nativePlace:"",
  religion:"",caste:"",language:"",fatherName:"",motherName:"",brothers:"",sisters:"",familyDetails:"",expectations:"",
@@ -52,15 +58,58 @@ function dataUrlToSlider(dataUrl,maxSide=320,maxChars=45000){
 
 function BiodataAdminPage(){
   const router=useRouter(),params=useSearchParams();
-  const [user,setUser]=useState(undefined),[profiles,setProfiles]=useState([]),[form,setForm]=useState(empty);
+  const [user,setUser]=useState(undefined),[profiles,setProfiles]=useState([]),[submissions,setSubmissions]=useState([]),[form,setForm]=useState(empty);
   const [files,setFiles]=useState([]),[preview,setPreview]=useState([]),[search,setSearch]=useState("");
   const [saving,setSaving]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[adminView,setAdminView]=useState(null),[viewLoading,setViewLoading]=useState(false),[activeSection,setActiveSection]=useState("list");
 
   useEffect(()=>onAuthStateChanged(auth,setUser),[]);
   useEffect(()=>{
     if(!ADMINS.includes(user?.email?.toLowerCase()))return;
-    return onSnapshot(collection(db,"profiles"),s=>setProfiles(s.docs.map(d=>({id:d.id,...d.data()}))),e=>setError(e.message));
+    const unsubProfiles=onSnapshot(collection(db,"profiles"),s=>setProfiles(s.docs.map(d=>({id:d.id,...d.data()}))),e=>setError("Profiles load error: "+e.message));
+    const unsubSubmissions=onSnapshot(collection(db,"profileSubmissions"),s=>setSubmissions(s.docs.map(d=>({id:d.id,...d.data()}))),e=>setError("Profile submissions load error: "+e.message));
+    return()=>{unsubProfiles();unsubSubmissions()};
   },[user]);
+
+  // Purane profiles mein gender ka sahi source pehle private biodata hai,
+  // phir approved public submission. Naam/photo se gender kabhi guess nahi hota.
+  useEffect(()=>{
+    if(!ADMINS.includes(user?.email?.toLowerCase())||!profiles.length)return;
+    let cancelled=false;
+    (async()=>{
+      const approvedByProfile=new Map();
+      submissions.forEach(x=>{
+        const g=normalizeGender(x.gender),pid=String(x.profileId||"").trim();
+        if(x.status==="approved"&&x.visibility==="public"&&x.publicProfile!==false&&pid&&g)approvedByProfile.set(pid,g);
+      });
+      for(const p of profiles){
+        if(cancelled) return;
+        if(p.status==="deleted"||normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type))continue;
+        let gender="";
+        try{
+          const privateSnap=await getDoc(doc(db,"profileBiodataPrivate",p.id));
+          if(privateSnap.exists()){
+            const d=privateSnap.data()||{};
+            gender=normalizeGender(d.gender||d.sex||d.profileGender||d.category||d.type);
+          }
+        }catch(e){console.warn("Private gender lookup failed:",p.id,e)}
+        gender=gender||approvedByProfile.get(String(p.id))||"";
+        if(!gender)continue;
+        try{
+          const batch=writeBatch(db);
+          batch.set(doc(db,"profiles",p.id),{gender,updatedAt:serverTimestamp()},{merge:true});
+          batch.set(doc(db,"publicProfiles",p.id),{
+            profileId:p.id,gender,status:p.status||"active",
+            ...(p.photo?{photo:p.photo}:{}),
+            ...(Array.isArray(p.photos)&&p.photos.length?{photos:p.photos}:{}),
+            updatedAt:serverTimestamp()
+          },{merge:true});
+          batch.set(doc(db,"profileBiodataPrivate",p.id),{profileId:p.id,gender,updatedAt:serverTimestamp()},{merge:true});
+          await batch.commit();
+        }catch(e){console.warn("Gender sync failed:",p.id,e)}
+      }
+    })();
+    return()=>{cancelled=true};
+  },[user,profiles,submissions]);
 
   useEffect(()=>{
     const edit=params.get("edit");
@@ -128,6 +177,8 @@ function BiodataAdminPage(){
       return;
     }
 
+    const selectedGender=normalizeGender(form.gender);
+    if(!selectedGender){setError("Gender zaroor select karein: Male ya Female.");return;}
     const phone=String(form.phone??"").replace(/\D/g,"").slice(0,10);
     // Sabhi biodata fields optional hain. Age/phone ke incomplete values bhi save ko block nahi karenge.
     const ageRaw=String(form.age??"").trim();
@@ -146,7 +197,7 @@ function BiodataAdminPage(){
 
       const profileData={
         profileId:id,
-        gender:String(form.gender||""),
+        gender:selectedGender,
         photos,
         photo:photos[0]||"",
         status:existing?.status==="deleted"?"deleted":"active",
@@ -380,7 +431,7 @@ function BiodataAdminPage(){
       <div className="boxTitle"><div><span className="eyebrow">SEPARATE BIODATA</span><h3>{form.id?"✏️ Edit Biodata":"➕ New Biodata"}</h3></div>{form.id&&<button type="button" className="backAction" style={{width:"auto",marginTop:0}} onClick={resetForm}>+ New</button>}</div>
       <div className="formGrid">
         <input className="adminInput" placeholder="Profile ID (unique)" value={form.id} disabled={!!params.get("edit")} onChange={e=>setForm({...form,id:e.target.value})}/>
-        <select className="adminInput" value={form.gender} onChange={e=>setForm({...form,gender:e.target.value})}><option value="">Gender (optional)</option><option value="female">Female</option><option value="male">Male</option></select>
+        <select className="adminInput" required value={normalizeGender(form.gender)} onChange={e=>setForm({...form,gender:e.target.value})}><option value="">Gender select karein *</option><option value="female">Female</option><option value="male">Male</option></select>
       </div>
       <input className="adminInput" placeholder="Full Name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>
       <textarea className="adminInput" rows="3" placeholder="Full Address" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/>
@@ -444,7 +495,7 @@ function BiodataAdminPage(){
       {filtered.length===0?<div className="empty">Koi Biodata nahi mila.</div>:filtered.map(p=>{
         const photos=p.photos?.length?p.photos:[p.photo].filter(Boolean);
         return <div className="userAdminCard" key={p.id}>
-          <div className="rowProfile">{photos[0]?<img src={photos[0]} alt=""/>:<div className="rowPlaceholder">📷</div>}<div><b>{p.id}</b>{p.gender&&<small>{p.gender==="female"?"Female":"Male"}</small>}<small>{p.status==="deleted"?"⚠️ Hidden":"✓ Active"}</small></div></div>
+          <div className="rowProfile">{photos[0]?<img src={photos[0]} alt=""/>:<div className="rowPlaceholder">📷</div>}<div><b>{p.id}</b>{normalizeGender(p.gender)?<small>{normalizeGender(p.gender)==="female"?"Female":"Male"}</small>:<small style={{color:"#b42318",fontWeight:800}}>⚠️ Gender missing — Edit karein</small>}<small>{p.status==="deleted"?"⚠️ Hidden":"✓ Active"}</small></div></div>
           <div className="cardButtons"><button onClick={()=>edit(p)}>✏️ Edit</button>{p.status==="deleted"?<button onClick={async()=>{try{const batch=writeBatch(db);batch.set(doc(db,"profiles",p.id),{status:"active",updatedAt:serverTimestamp()},{merge:true});batch.set(doc(db,"publicProfiles",p.id),{profileId:p.id,gender:p.gender||"",photos:p.photos||[],photo:p.photo||"",status:"active",updatedAt:serverTimestamp()},{merge:true});await batch.commit();alert("Biodata restore ho gaya.");}catch(e){setError(e.message)}}}>↩️ Restore</button>:<button onClick={()=>remove(p)}>🗑 Hide</button>}<button onClick={()=>viewAdmin(p)}>👁 View</button><button onClick={()=>permanentlyDelete(p)} style={{color:"#b42318",borderColor:"#f3b5b0"}}>❌ Delete</button></div>
         </div>
       })}
