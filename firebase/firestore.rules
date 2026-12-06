@@ -34,20 +34,28 @@ service cloud.firestore {
         && req.status == "pending";
     }
 
-    // Legacy profiles may not have a status field. Treat a missing status as active,
-    // while still blocking profiles explicitly marked as deleted.
+    // Access decisions use the public card mirror, not the legacy private
+    // /profiles collection. This keeps gender/status checks working after the
+    // admin migration removes private fields from legacy profile documents.
     function profileNotDeleted(profileId) {
-      let p = get(/databases/$(database)/documents/profiles/$(profileId)).data;
-      return !p.keys().hasAny(["status"]) || p.status != "deleted";
+      return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
+        && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.status != "deleted";
     }
-    
-    // Male biodata is public, but contact details remain in the separate
-    // /profileContact collection and are available only after mobile approval.
+
+    // Male biodata is public; contact details stay protected separately.
     function isMaleProfile(profileId) {
-      let p = get(/databases/$(database)/documents/profiles/$(profileId)).data;
-      return (p.keys().hasAny(["gender"]) && p.gender is string && p.gender.lower() == "male")
-        || (p.keys().hasAny(["sex"]) && p.sex is string && p.sex.lower() == "male")
-        || (p.keys().hasAny(["profileGender"]) && p.profileGender is string && p.profileGender.lower() == "male");
+      return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
+        && (
+          (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["gender"])
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender is string
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.gender.lower() == "male")
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["sex"])
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex is string
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.sex.lower() == "male")
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["profileGender"])
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender is string
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.profileGender.lower() == "male")
+        );
     }
 
     function accessLockId(uid, profileId, type) {
