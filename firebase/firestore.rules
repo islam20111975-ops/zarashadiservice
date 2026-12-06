@@ -39,9 +39,12 @@ service cloud.firestore {
     // admin migration removes private fields from legacy profile documents.
     function profileNotDeleted(profileId) {
       return exists(/databases/$(database)/documents/publicProfiles/$(profileId))
+        && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.status == "active"
         && (
-          !get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["status"])
-          || get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.status != "deleted"
+          !get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.keys().hasAny(["expiresAt"])
+          || get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.expiresAt == null
+          || (get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.expiresAt is timestamp
+            && get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.expiresAt > request.time)
         );
     }
 
