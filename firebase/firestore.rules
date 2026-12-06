@@ -180,9 +180,7 @@ service cloud.firestore {
       // This avoids denying a Male biodata read just because the public mirror
       // has an older/missing gender field. A deleted public profile stays hidden.
       allow read: if isAdmin()
-        || (isMaleGender(resource.data.gender)
-          && (!exists(/databases/$(database)/documents/publicProfiles/$(profileId))
-            || get(/databases/$(database)/documents/publicProfiles/$(profileId)).data.status != "deleted"))
+        || (isMaleProfile(profileId) && profileNotDeleted(profileId))
         || (isApprovedUser()
           && profileNotDeleted(profileId)
           && exists(/databases/$(database)/documents/biodataUnlocks/$(request.auth.uid + "_" + profileId))
