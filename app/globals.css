@@ -2768,7 +2768,7 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
   position:fixed;
   top:82px;
   left:12px;
-  z-index:21;
+  z-index:999;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -2792,3 +2792,8 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
 @media(max-width:600px){
   .globalBackButton{top:76px;left:9px;min-height:30px;padding:4px 9px;font-size:11px}
 }
+
+
+/* Back button for Male/Female profile results shown on the homepage */
+.genderResultsBackButton{display:inline-flex;align-items:center;gap:5px;margin:4px 0 12px;padding:6px 11px;min-height:32px;border:1px solid #d8c49a;border-radius:999px;background:#fffdf6;color:#14583f;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 3px 10px rgba(6,78,59,.10)}
+.genderResultsBackButton:hover{background:#14583f;color:#fffdf6}
