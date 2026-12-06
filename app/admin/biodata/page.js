@@ -70,8 +70,9 @@ function BiodataAdminPage(){
     return()=>{unsubProfiles();unsubSubmissions()};
   },[user]);
 
-  // Purane profiles mein gender ka sahi source pehle private biodata hai,
-  // phir approved public submission. Naam/photo se gender kabhi guess nahi hota.
+  // Har active aur public biodata ka safe card /publicProfiles mein sync karein.
+  // Gender sirf saved profile, private biodata ya approved public submission se aayega.
+  // Naam/photo se gender guess nahi hota; private details kabhi public card mein nahi jaati.
   useEffect(()=>{
     if(!ADMINS.includes(user?.email?.toLowerCase())||!profiles.length)return;
     let cancelled=false;
@@ -82,30 +83,45 @@ function BiodataAdminPage(){
         if(x.status==="approved"&&x.visibility==="public"&&x.publicProfile!==false&&pid&&g)approvedByProfile.set(pid,g);
       });
       for(const p of profiles){
-        if(cancelled) return;
-        if(p.status!=="active"||p.visibility==="admin"||p.publicProfile===false||normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type))continue;
-        let gender="";
-        try{
-          const privateSnap=await getDoc(doc(db,"profileBiodataPrivate",p.id));
-          if(privateSnap.exists()){
-            const d=privateSnap.data()||{};
-            gender=normalizeGender(d.gender||d.sex||d.profileGender||d.category||d.type);
-          }
-        }catch(e){console.warn("Private gender lookup failed:",p.id,e)}
-        gender=gender||approvedByProfile.get(String(p.id))||"";
+        if(cancelled)return;
+        if(p.status!=="active"||p.visibility==="admin"||p.publicProfile===false)continue;
+        let gender=normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type);
+        let privateGender="";
+        if(!gender){
+          try{
+            const privateSnap=await getDoc(doc(db,"profileBiodataPrivate",p.id));
+            if(privateSnap.exists()){
+              const d=privateSnap.data()||{};
+              privateGender=normalizeGender(d.gender||d.sex||d.profileGender||d.category||d.type);
+            }
+          }catch(e){console.warn("Private gender lookup failed:",p.id,e)}
+          gender=privateGender||approvedByProfile.get(String(p.id))||"";
+        }
+        // Gender confirm nahi hai to card publish na karein.
         if(!gender)continue;
         try{
-          const batch=writeBatch(db);
-          batch.set(doc(db,"profiles",p.id),{gender,updatedAt:serverTimestamp()},{merge:true});
-          batch.set(doc(db,"publicProfiles",p.id),{
-            profileId:p.id,gender,status:p.status||"active",
-            ...(p.photo?{photo:p.photo}:{}),
-            ...(Array.isArray(p.photos)&&p.photos.length?{photos:p.photos}:{}),
+          const photo=p.photo||p.image||p.imageUrl||p.photoURL||p.profilePhoto||p.picture||"";
+          const photos=Array.isArray(p.photos)&&p.photos.length?p.photos:(photo?[photo]:[]);
+          const publicCard={
+            profileId:p.id,
+            gender,
+            status:"active",
             updatedAt:serverTimestamp()
-          },{merge:true});
-          batch.set(doc(db,"profileBiodataPrivate",p.id),{profileId:p.id,gender,updatedAt:serverTimestamp()},{merge:true});
+          };
+          if(photo)publicCard.photo=photo;
+          if(photos.length)publicCard.photos=photos;
+          ["verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
+            if(p[key]!==undefined&&p[key]!==null)publicCard[key]=p[key];
+          });
+          const batch=writeBatch(db);
+          batch.set(doc(db,"publicProfiles",p.id),publicCard,{merge:true});
+          // Missing legacy gender ko sirf confirmed source milne par repair karein.
+          if(!normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type)){
+            batch.set(doc(db,"profiles",p.id),{gender,updatedAt:serverTimestamp()},{merge:true});
+            batch.set(doc(db,"profileBiodataPrivate",p.id),{profileId:p.id,gender,updatedAt:serverTimestamp()},{merge:true});
+          }
           await batch.commit();
-        }catch(e){console.warn("Gender sync failed:",p.id,e)}
+        }catch(e){console.warn("Public profile card sync failed:",p.id,e)}
       }
     })();
     return()=>{cancelled=true};
