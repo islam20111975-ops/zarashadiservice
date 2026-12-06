@@ -15,7 +15,7 @@ export default function Profile(){
  const [p,setP]=useState(null),[privateData,setPrivateData]=useState(null),[user,setUser]=useState(null),[customerInfo,setCustomerInfo]=useState({}),[branding,setBranding]=useState({logo:"",appIcon:""});
  const [loading,setLoading]=useState(true),[unlocked,setUnlocked]=useState(false),[mobile,setMobile]=useState(false),[lightbox,setLightbox]=useState(false),[loadError,setLoadError]=useState(""),[loginError,setLoginError]=useState("");
  const profileGender=String(p?.gender||p?.sex||p?.profileGender||p?.category||p?.type||"").trim().toLowerCase();
- const isMaleProfile=profileGender==="male";
+ const isMaleProfile=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"].includes(profileGender);
 
  useEffect(()=>onAuthStateChanged(auth,setUser),[]);
  useEffect(()=>{
