@@ -134,7 +134,7 @@ export default function Admin(){
         ["gender","sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
           if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)publicCard[key]=p[key];
         });
-        setDoc(doc(db,"publicProfiles",p.id),publicCard,{merge:true}).catch(e=>console.warn("Public card sync failed:",p.id,e));
+        setDoc(doc(db,"publicProfiles",p.id),publicCard).catch(e=>console.warn("Public card sync failed:",p.id,e));
         if(!privateKeys.some(key=>Object.prototype.hasOwnProperty.call(p,key)))return;
         const biodata={profileId:p.id};
         privateKeys.filter(key=>!["phone","email","uid","ownerUid","ownerEmail"].includes(key)).forEach(key=>{if(Object.prototype.hasOwnProperty.call(p,key)&&p[key]!==undefined)biodata[key]=p[key];});
