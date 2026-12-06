@@ -60,7 +60,7 @@ function BiodataAdminPage(){
   const router=useRouter(),params=useSearchParams();
   const [user,setUser]=useState(undefined),[profiles,setProfiles]=useState([]),[submissions,setSubmissions]=useState([]),[form,setForm]=useState(empty);
   const [files,setFiles]=useState([]),[preview,setPreview]=useState([]),[search,setSearch]=useState("");
-  const [saving,setSaving]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[adminView,setAdminView]=useState(null),[viewLoading,setViewLoading]=useState(false),[activeSection,setActiveSection]=useState("list");
+  const [saving,setSaving]=useState(false),[syncing,setSyncing]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[adminView,setAdminView]=useState(null),[viewLoading,setViewLoading]=useState(false),[activeSection,setActiveSection]=useState("list");
 
   useEffect(()=>onAuthStateChanged(auth,setUser),[]);
   useEffect(()=>{
@@ -93,7 +93,8 @@ function BiodataAdminPage(){
     if(!ADMINS.includes((auth.currentUser?.email||"").toLowerCase())){
       setError("Sirf Admin account se profile sync ho sakta hai.");return;
     }
-    setSaving(true);
+    if(syncing||saving)return;
+    setSyncing(true);
     let synced=0,skipped=0,failed=0;
     const failures=[];
     try{
@@ -106,10 +107,13 @@ function BiodataAdminPage(){
         const x=s.data()||{},g=normalizeGender(x.gender),pid=String(x.profileId||"").trim();
         if(x.status==="approved"&&x.visibility==="public"&&x.publicProfile!==false&&pid&&g)approvedByProfile.set(pid,g);
       });
-      for(const snap of profileSnap.docs){
+      const eligible=profileSnap.docs;
+      const processProfile=async snap=>{
         const p=snap.data()||{},id=snap.id;
         const status=String(p.status||"active").trim().toLowerCase();
-        if(!["active"].includes(status)||p.visibility==="admin"||p.publicProfile===false){skipped++;continue;}
+        if(status!=="active"||p.visibility==="admin"||p.publicProfile===false){
+          skipped++;return;
+        }
         let gender=normalizeGender(p.gender||p.sex||p.profileGender||p.category||p.type);
         let privateData={};
         if(!gender){
@@ -119,10 +123,12 @@ function BiodataAdminPage(){
               privateData=privateSnap.data()||{};
               gender=normalizeGender(privateData.gender||privateData.sex||privateData.profileGender||privateData.category||privateData.type);
             }
-          }catch(e){failures.push(id+": private biodata read - "+(e.message||"error"));failed++;continue;}
+          }catch(e){
+            failed++;failures.push(id+": private biodata read - "+(e.message||"error"));return;
+          }
         }
         gender=gender||approvedByProfile.get(id)||"";
-        if(!gender){skipped++;continue;}
+        if(!gender){skipped++;return;}
         const photo=p.photo||p.image||p.imageUrl||p.photoURL||p.profilePhoto||p.picture||"";
         const photos=Array.isArray(p.photos)&&p.photos.length?p.photos:(photo?[photo]:[]);
         const card={profileId:id,gender,status:"active",updatedAt:serverTimestamp()};
@@ -138,13 +144,19 @@ function BiodataAdminPage(){
             }
           }
           synced++;
-        }catch(e){failed++;failures.push(id+": "+(e.message||"Firestore write error"));}
+        }catch(e){
+          failed++;failures.push(id+": "+(e.message||"Firestore write error"));
+        }
+      };
+      // Process a small group in parallel to avoid a long one-by-one wait.
+      for(let i=0;i<eligible.length;i+=8){
+        await Promise.all(eligible.slice(i,i+8).map(processProfile));
       }
       setSuccess("Sync complete: "+synced+" profiles website ke liye publish hue. "+skipped+" skip (gender/visibility/status check), "+failed+" error.");
       if(failures.length)setError("Sync errors: "+failures.slice(0,8).join(" | "));
     }catch(e){
       setError("Sync nahi hua: "+(e.message||"Unknown error")+(e.code?" ["+e.code+"]":""));
-    }finally{setSaving(false);}
+    }finally{setSyncing(false);}
   }
 
   async function login(){
@@ -442,7 +454,7 @@ function BiodataAdminPage(){
     <div className="dashTop"><div><span className="eyebrow">ZARA NIKAH SERVICE</span><h1>📋 Biodata Management</h1><p>Har person ka biodata, photo aur description alag record rahega.</p></div><button className="logout" onClick={()=>router.push("/admin")}>← Admin Board</button></div>
     {error&&<div className="errorBox">{error}</div>}
     {success&&<div role="status" aria-live="assertive" style={{position:"fixed",left:"50%",top:"50%",transform:"translate(-50%,-50%)",zIndex:2147483647,width:"min(92vw,560px)",padding:"20px 22px",borderRadius:20,border:"3px solid #168653",background:"#eafff3",color:"#075c35",textAlign:"center",fontWeight:900,fontSize:18,boxShadow:"0 20px 70px rgba(0,0,0,.35)"}}>{success}</div>}
-    <button type="button" className="primaryAction" style={{width:"100%",margin:"12px 0",minHeight:50}} onClick={syncPublicProfiles} disabled={saving}>{saving?"⏳ Profiles sync ho rahe hain...":"🔄 Sync All Active Profiles to Website"}</button>
+    <button type="button" className="primaryAction" style={{width:"100%",margin:"12px 0",minHeight:50}} onClick={syncPublicProfiles} disabled={saving||syncing}>{syncing?"⏳ Profiles sync ho rahe hain...":"🔄 Sync All Active Profiles to Website"}</button>
     <div className="cardButtons" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,margin:"18px 0"}}>
       <button type="button" onClick={()=>{setActiveSection("new");setError("");setSuccess("");}} aria-pressed={activeSection==="new"} style={{minHeight:54,fontWeight:900,border:activeSection==="new"?"2px solid #b58a35":"1px solid #ddd",background:activeSection==="new"?"#eaf6ef":"#fff",color:"#145b3c",borderRadius:14}}>➕ New Biodata</button>
       <button type="button" onClick={()=>{setActiveSection("list");setError("");setSuccess("");router.replace("/admin/biodata");}} aria-pressed={activeSection==="list"} style={{minHeight:54,fontWeight:900,border:activeSection==="list"?"2px solid #b58a35":"1px solid #ddd",background:activeSection==="list"?"#eaf6ef":"#fff",color:"#145b3c",borderRadius:14}}>📋 All Biodata ({profiles.length})</button>
