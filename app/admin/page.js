@@ -134,7 +134,7 @@ export default function Admin(){
         (async()=>{
           // Sirf active aur public legacy profiles ko card collection mein sync karein.
           // Admin-only, pending aur deleted records public nahi hone chahiye.
-          if((p.status&&p.status!=="active")||p.visibility==="admin"||p.publicProfile===false)return;
+          if(p.status!=="active"||p.visibility==="admin"||p.publicProfile===false)return;
           const maleValues=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"];
           const femaleValues=["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"];
           const normalizeGender=value=>{
