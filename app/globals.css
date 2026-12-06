@@ -2761,3 +2761,34 @@ main:has(.heroHome)>footer{display:block!important;text-align:center!important;l
 @media(max-width:600px){
   .globalScrollTop{right:14px;bottom:18px;width:44px;height:44px;font-size:26px}
 }
+
+
+/* Small reusable back button shown across inner pages */
+.globalBackButton{
+  position:fixed;
+  top:82px;
+  left:12px;
+  z-index:21;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:32px;
+  padding:5px 10px;
+  border:1px solid #d8c49a;
+  border-radius:999px;
+  background:rgba(255,255,255,.96);
+  color:#064e3b;
+  font-size:12px;
+  font-weight:800;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:0 3px 12px rgba(6,78,59,.14);
+  backdrop-filter:blur(8px);
+}
+.globalBackButton span:first-child{font-size:17px;line-height:10px}
+.globalBackButton:hover{background:#064e3b;color:#fff}
+.globalBackButton:focus-visible{outline:3px solid #d4af37;outline-offset:3px}
+@media(max-width:600px){
+  .globalBackButton{top:76px;left:9px;min-height:30px;padding:4px 9px;font-size:11px}
+}
