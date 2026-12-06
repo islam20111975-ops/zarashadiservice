@@ -2,6 +2,7 @@ import "./globals.css";
 import AppAccessGate from "./components/AppAccessGate";
 import PushTokenSync from "./components/PushTokenSync";
 import ScrollToTop from "./components/ScrollToTop";
+import GlobalBackButton from "./components/GlobalBackButton";
 import Script from "next/script";
 
 export const metadata={
@@ -19,4 +20,4 @@ export const metadata={
  manifest:"/manifest.webmanifest?v=20260929-3"
 };
 
-export default function RootLayout({children}){return <html lang="hi"><head><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5611171707552414" crossOrigin="anonymous"></script></head><body><PushTokenSync /><AppAccessGate>{children}</AppAccessGate><ScrollToTop /><Script src="https://www.googletagmanager.com/gtag/js?id=G-N5V1PGKLWH" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || []; function gtag(){window.dataLayer.push(arguments);} gtag("js", new Date()); gtag("config", "G-N5V1PGKLWH");`}</Script><script dangerouslySetInnerHTML={{__html:`window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__zaraInstallPrompt=e;window.dispatchEvent(new Event("zara-install-ready"))});if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").then(r=>r.update()).catch(()=>{}))}`}} /></body></html>}
+export default function RootLayout({children}){return <html lang="hi"><head><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5611171707552414" crossOrigin="anonymous"></script></head><body><PushTokenSync /><AppAccessGate>{children}</AppAccessGate><GlobalBackButton /><ScrollToTop /><Script src="https://www.googletagmanager.com/gtag/js?id=G-N5V1PGKLWH" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || []; function gtag(){window.dataLayer.push(arguments);} gtag("js", new Date()); gtag("config", "G-N5V1PGKLWH");`}</Script><script dangerouslySetInnerHTML={{__html:`window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__zaraInstallPrompt=e;window.dispatchEvent(new Event("zara-install-ready"))});if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").then(r=>r.update()).catch(()=>{}))}`}} /></body></html>}
