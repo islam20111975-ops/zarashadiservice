@@ -132,6 +132,9 @@ export default function Admin(){
       const privateKeys=["name","age","height","city","state","language","religion","community","education","occupation","company","maritalStatus","about","address","income","dob","birthPlace","district","nativePlace","caste","fatherName","motherName","brothers","sisters","familyDetails","expectations","preferredAge","preferredEducation","preferredLocation","otherExpectations","otherInfo","description","phone","email","uid","ownerUid","ownerEmail"];
       rows.forEach(p=>{
         (async()=>{
+          // Sirf active aur public legacy profiles ko card collection mein sync karein.
+          // Admin-only, pending aur deleted records public nahi hone chahiye.
+          if((p.status&&p.status!=="active")||p.visibility==="admin"||p.publicProfile===false)return;
           const maleValues=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"];
           const femaleValues=["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"];
           const normalizeGender=value=>{
@@ -146,14 +149,15 @@ export default function Admin(){
               gender=normalizeGender(privateData.gender||privateData.sex||privateData.profileGender||privateData.category||privateData.type);
             }
           }
+          const publicPhoto=p.photo||p.image||p.imageUrl||p.photoURL||p.profilePhoto||p.picture||"";
+          const publicPhotos=Array.isArray(p.photos)&&p.photos.length?p.photos:(publicPhoto?[publicPhoto]:[]);
           const publicCard={profileId:p.id,status:p.status||"active",updatedAt:serverTimestamp()};
-          ["sex","profileGender","category","type","photo","photos","image","imageUrl","photoURL","profilePhoto","picture","title","verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
-            if(!Object.prototype.hasOwnProperty.call(p,key)||p[key]===undefined||p[key]===null)return;
-            if(typeof p[key]==="string"&&!p[key].trim())return;
-            if(Array.isArray(p[key])&&!p[key].length)return;
-            publicCard[key]=p[key];
-          });
           if(["male","female"].includes(gender))publicCard.gender=gender;
+          if(publicPhoto)publicCard.photo=publicPhoto;
+          if(publicPhotos.length)publicCard.photos=publicPhotos;
+          ["verified","createdAt","approvedAt","expiresAt"].forEach(key=>{
+            if(p[key]!==undefined&&p[key]!==null)publicCard[key]=p[key];
+          });
           // Merge only non-empty safe fields; do not erase an existing valid
           // gender/photo when an older legacy record is incomplete.
           await setDoc(doc(db,"publicProfiles",p.id),publicCard,{merge:true});
