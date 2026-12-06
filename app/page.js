@@ -11,10 +11,7 @@ function getProfileImage(p){
   return photos.find(x=>typeof x==="string"&&x.trim())||p?.photo||p?.image||p?.imageUrl||p?.photoURL||p?.profilePhoto||p?.picture||"";
 }
 function getProfileGender(p){
-  const values=[p?.gender,p?.sex,p?.profileGender,p?.category,p?.type].map(v=>String(v??"").trim().toLowerCase()).filter(Boolean);
-  const male=["male","m","man","boy","groom","male rishte","male profile","पुरुष","लड़का","लड़का","ladka","वर"];
-  const female=["female","f","woman","girl","bride","female rishte","female profile","महिला","लड़की","लड़की","ladki","वधू"];
-  return values.find(v=>male.includes(v)||female.includes(v))||values[0]||"";
+  return String(p?.gender||p?.sex||p?.profileGender||p?.category||p?.type||"").trim().toLowerCase();
 }
 
 function decodePostEntities(input){
