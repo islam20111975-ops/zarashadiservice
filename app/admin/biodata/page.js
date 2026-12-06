@@ -123,7 +123,7 @@ function BiodataAdminPage(){
       getDoc(doc(db,"profileContact",edit))
     ]).then(([s,cs])=>{
       const d=s.exists()?s.data():{},contact=cs.exists()?cs.data():{};
-      setForm({...empty,id:edit,gender:p.gender||"",...d,phone:contact.phone||""});
+      setForm({...empty,id:edit,...d,gender:normalizeGender(d.gender)||normalizeGender(p.gender)||"",phone:contact.phone||""});
       setPreview(p.photos||[p.photo].filter(Boolean));
     }).catch(e=>setError("Biodata load nahi hua: "+(e?.message||"Unknown error")));
   },[params,profiles]);
@@ -349,7 +349,7 @@ function BiodataAdminPage(){
   async function edit(p){
     const [s,cs]=await Promise.all([getDoc(doc(db,"profileBiodataPrivate",p.id)),getDoc(doc(db,"profileContact",p.id))]);
     const d=s.exists()?s.data():{},contact=cs.exists()?cs.data():{};
-    setForm({...empty,id:p.id,gender:p.gender||"",...d,phone:contact.phone||""});
+    setForm({...empty,id:p.id,...d,gender:normalizeGender(d.gender)||normalizeGender(p.gender)||"",phone:contact.phone||""});
     setPreview(p.photos||[p.photo].filter(Boolean));setFiles([]);setActiveSection("new");router.replace("/admin/biodata?edit="+encodeURIComponent(p.id));window.scrollTo({top:0,behavior:"smooth"});
   }
 
