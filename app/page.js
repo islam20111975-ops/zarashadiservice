@@ -97,6 +97,9 @@ function sanitizeAdminPostHtml(input){
 export default function Home(){
   const [r,setR]=useState(null);
   const [headerMenuOpen,setHeaderMenuOpen]=useState(false);
+  const [adminShareOpen,setAdminShareOpen]=useState(false);
+  const [adminShareRecipient,setAdminShareRecipient]=useState("");
+  const [adminShareError,setAdminShareError]=useState("");
   const [data,setData]=useState([]);
   const [loading,setLoading]=useState(false);
   const [homePosts,setHomePosts]=useState([]);
@@ -181,15 +184,19 @@ export default function Home(){
     window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
   };
   const adminShareToNumber=()=>{
-    const entered=window.prompt("Jis mobile number par WhatsApp bhejna hai, woh number type karein:");
-    if(entered===null)return;
-    let recipient=String(entered).replace(/\D/g,"");
+    setAdminShareRecipient("");
+    setAdminShareError("");
+    setAdminShareOpen(true);
+  };
+  const sendAdminWhatsApp=()=>{
+    let recipient=String(adminShareRecipient).replace(/\D/g,"");
     if(recipient.startsWith("00"))recipient=recipient.slice(2);
     if(recipient.length===10)recipient="91"+recipient;
-    if(recipient.length<8||recipient.length>15){window.alert("Kripya sahi mobile number country code ke saath type karein.");return;}
+    if(recipient.length<8||recipient.length>15){setAdminShareError("Kripya sahi mobile number type karein. 10 digit Indian number ya country code ke saath number likhein.");return;}
     const siteUrl="https://zaranikahservice.online/";
     const message="Assalamu Alaikum! 🌙\n\nZara Nikah par nikah ke liye Male aur Female rishte dekhein. Website kholen, APP INSTALL par tap karke app install karein aur apne liye munasib rishta dekhein.\n\n📲 Zara Nikah: "+siteUrl+"\n\nAllah aapke liye achha rishta aasaan farmaye. Aameen.";
     window.open("https://wa.me/"+recipient+"?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
+    setAdminShareOpen(false);
   };
   const openPrivateChat=async()=>{setLoginError("");if(auth.currentUser&&!auth.currentUser.isAnonymous){router.push("/chat");return;}setLoginBusy(true);try{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});await signInWithPopup(auth,provider);router.push("/chat");}catch(e){setLoginError(e?.message||"Google Login nahi ho saka.");}finally{setLoginBusy(false);}};
   return (
@@ -214,6 +221,24 @@ export default function Home(){
 </div>
 </nav>}
 </div>
+{adminShareOpen&&<div role="presentation" onClick={()=>setAdminShareOpen(false)} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(10,20,15,.62)",display:"flex",alignItems:"center",justifyContent:"center",padding:18}}>
+  <section role="dialog" aria-modal="true" aria-labelledby="admin-share-title" onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:420,background:"#fffdf7",border:"2px solid #c6a34a",borderRadius:20,padding:22,boxShadow:"0 18px 60px rgba(0,0,0,.28)",color:"#183c2d"}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}>
+      <h2 id="admin-share-title" style={{margin:0,fontSize:21}}>WhatsApp par Rishta Share</h2>
+      <button type="button" aria-label="Close" onClick={()=>setAdminShareOpen(false)} style={{border:0,background:"transparent",fontSize:25,cursor:"pointer",color:"#183c2d"}}>×</button>
+    </div>
+    <label style={{display:"block",fontWeight:700,marginTop:20,marginBottom:7}}>Admin WhatsApp Number</label>
+    <input type="tel" value="9112170192" readOnly aria-label="Admin WhatsApp number" style={{width:"100%",boxSizing:"border-box",padding:"12px 14px",border:"1px solid #c6a34a",borderRadius:10,background:"#f2efe5",fontSize:17,color:"#183c2d"}}/>
+    <label htmlFor="admin-share-recipient" style={{display:"block",fontWeight:700,marginTop:16,marginBottom:7}}>Jise WhatsApp bhejna hai uska mobile number</label>
+    <input id="admin-share-recipient" type="tel" inputMode="tel" autoComplete="tel" autoFocus value={adminShareRecipient} onChange={e=>{setAdminShareRecipient(e.target.value);setAdminShareError("");}} placeholder="Mobile number type karein" style={{width:"100%",boxSizing:"border-box",padding:"13px 14px",border:"1px solid #b8c5bb",borderRadius:10,fontSize:17,color:"#183c2d"}}/>
+    {adminShareError&&<p role="alert" style={{color:"#b42318",fontSize:13,margin:"8px 0 0"}}>{adminShareError}</p>}
+    <p style={{fontSize:12,color:"#5d6a61",lineHeight:1.5,margin:"10px 0 18px"}}>10 digit Indian mobile number likhein. WhatsApp mein wahi pehle se tayyar Zara Nikah message khulega.</p>
+    <div style={{display:"flex",gap:10}}>
+      <button type="button" onClick={()=>setAdminShareOpen(false)} style={{flex:1,padding:13,border:"1px solid #b8c5bb",borderRadius:11,background:"#fff",fontWeight:700,cursor:"pointer"}}>Cancel</button>
+      <button type="button" onClick={sendAdminWhatsApp} style={{flex:1,padding:13,border:0,borderRadius:11,background:"#176b43",color:"#fff",fontWeight:700,cursor:"pointer"}}>Send WhatsApp</button>
+    </div>
+  </section>
+</div>}
 {loginError&&<div className="errorBox homeLoginError">{loginError}</div>}
         <section className="heroHome" id="profiles">
           <div className="heroGlow one"></div><div className="heroGlow two"></div>
