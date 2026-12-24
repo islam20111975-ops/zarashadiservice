@@ -167,9 +167,17 @@ export default function Home(){
     },300);
     return()=>window.clearTimeout(timer);
   },[r]);
-  const shareSiteOnWhatsApp=()=>{
+  const shareSiteOnWhatsApp=async()=>{
     const siteUrl="https://zaranikahservice.online/";
     const message="Assalamu Alaikum! 🌙\n\nZara Nikah par nikah ke liye Male aur Female rishte dekhein. Website kholen, APP INSTALL par tap karke app install karein aur apne liye munasib rishta dekhein.\n\n📲 Zara Nikah: "+siteUrl+"\n\nAllah aapke liye achha rishta aasaan farmaye. Aameen.";
+    if(typeof navigator!=="undefined"&&typeof navigator.share==="function"){
+      try{
+        await navigator.share({title:"Zara Nikah",text:message});
+        return;
+      }catch(error){
+        if(error?.name==="AbortError")return;
+      }
+    }
     window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
   };
   const openPrivateChat=async()=>{setLoginError("");if(auth.currentUser&&!auth.currentUser.isAnonymous){router.push("/chat");return;}setLoginBusy(true);try{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});await signInWithPopup(auth,provider);router.push("/chat");}catch(e){setLoginError(e?.message||"Google Login nahi ho saka.");}finally{setLoginBusy(false);}};
