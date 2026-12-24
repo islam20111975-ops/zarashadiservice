@@ -167,6 +167,11 @@ export default function Home(){
     },300);
     return()=>window.clearTimeout(timer);
   },[r]);
+  const shareSiteOnWhatsApp=()=>{
+    const siteUrl="https://zaranikahservice.online/";
+    const message="Assalamu Alaikum! 🌙\n\nZara Nikah par nikah ke liye Male aur Female rishte dekhein. Website kholen, APP INSTALL par tap karke app install karein aur apne liye munasib rishta dekhein.\n\n📲 Zara Nikah: "+siteUrl+"\n\nAllah aapke liye achha rishta aasaan farmaye. Aameen.";
+    window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
+  };
   const openPrivateChat=async()=>{setLoginError("");if(auth.currentUser&&!auth.currentUser.isAnonymous){router.push("/chat");return;}setLoginBusy(true);try{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});await signInWithPopup(auth,provider);router.push("/chat");}catch(e){setLoginError(e?.message||"Google Login nahi ho saka.");}finally{setLoginBusy(false);}};
   return (
     <>
@@ -174,6 +179,7 @@ export default function Home(){
         <div className="homeTopControls">
 <button className="cornerIconButton cornerMenuButton" type="button" aria-label="Menu" aria-expanded={headerMenuOpen} onClick={()=>setHeaderMenuOpen(v=>!v)}>{headerMenuOpen?"✕":"☰"}</button>
 <div className="topCenterBrand" aria-label="Zara Nikah">Zara Nikah</div>
+<button className="cornerIconButton" style={{right:64}} type="button" aria-label="WhatsApp par website share karein" title="WhatsApp par share karein" onClick={shareSiteOnWhatsApp}>📤</button>
 <button className="cornerIconButton cornerNotificationButton" type="button" aria-label="Notifications" onClick={()=>router.push("/notifications")}>🔔{unreadNotifications>0&&<span className="notificationCountBadge">{unreadNotifications>99?"99+":unreadNotifications}</span>}</button>
 {headerMenuOpen&&<nav className="headerMenuPanel cornerMenuPanel" aria-label="Website menu">
 <div className="headerMenuGroup"><span className="headerMenuLabel">रिश्ते देखें</span>
