@@ -169,7 +169,7 @@ export default function Home(){
   },[r]);
   const shareSiteOnWhatsApp=async()=>{
     const siteUrl="https://zaranikahservice.online/";
-    const message="Assalamu Alaikum! 🌙\\n\\nZara Nikah par nikah ke liye Male aur Female rishte dekhein. Website kholen, APP INSTALL par tap karke app install karein aur apne liye munasib rishta dekhein.\\n\\n📲 Zara Nikah: "+siteUrl+"\\n\\nAllah aapke liye achha rishta aasaan farmaye. Aameen.";
+    const message="Assalamu Alaikum! 🌙\n\nZara Nikah par nikah ke liye Male aur Female rishte dekhein. Website kholen, APP INSTALL par tap karke app install karein aur apne liye munasib rishta dekhein.\n\n📲 Zara Nikah: "+siteUrl+"\n\nAllah aapke liye achha rishta aasaan farmaye. Aameen.";
     if(typeof navigator!=="undefined"&&typeof navigator.share==="function"){
       try{
         await navigator.share({title:"Zara Nikah",text:message});
@@ -183,12 +183,12 @@ export default function Home(){
   const adminShareToNumber=()=>{
     const entered=window.prompt("Jis mobile number par WhatsApp bhejna hai, woh number type karein:");
     if(entered===null)return;
-    let recipient=String(entered).replace(/\\D/g,"");
+    let recipient=String(entered).replace(/\D/g,"");
     if(recipient.startsWith("00"))recipient=recipient.slice(2);
     if(recipient.length===10)recipient="91"+recipient;
     if(recipient.length<8||recipient.length>15){window.alert("Kripya sahi mobile number country code ke saath type karein.");return;}
     const siteUrl="https://zaranikahservice.online/";
-    const message="Assalamu Alaikum! 🌙\\n\\nZara Nikah par nikah ke liye Male aur Female rishte dekhein. Website kholen, APP INSTALL par tap karke app install karein aur apne liye munasib rishta dekhein.\\n\\n📲 Zara Nikah: "+siteUrl+"\\n\\nAllah aapke liye achha rishta aasaan farmaye. Aameen.";
+    const message="Assalamu Alaikum! 🌙\n\nZara Nikah par nikah ke liye Male aur Female rishte dekhein. Website kholen, APP INSTALL par tap karke app install karein aur apne liye munasib rishta dekhein.\n\n📲 Zara Nikah: "+siteUrl+"\n\nAllah aapke liye achha rishta aasaan farmaye. Aameen.";
     window.open("https://wa.me/"+recipient+"?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
   };
   const openPrivateChat=async()=>{setLoginError("");if(auth.currentUser&&!auth.currentUser.isAnonymous){router.push("/chat");return;}setLoginBusy(true);try{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});await signInWithPopup(auth,provider);router.push("/chat");}catch(e){setLoginError(e?.message||"Google Login nahi ho saka.");}finally{setLoginBusy(false);}};
